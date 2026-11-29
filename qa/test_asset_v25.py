@@ -156,7 +156,7 @@ def test_bounded_discovery_and_dedup():
 def test_public_api_still_excludes_revoke_and_signing():
     import public_api
     routes={route.path for route in public_api.app.routes}
-    assert routes=={'/api/health','/api/chains','/api/scan'}
+    assert routes=={'/api/health','/api/chains','/api/scan','/api/inventory/continue'}
     assert 'revoke' not in ' '.join(routes)
 
 

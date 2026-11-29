@@ -19,7 +19,7 @@ services:
       - key: GUARDIAN_PUBLIC_MAX_SCANS_PER_MINUTE
         value: "8"
       - key: MAX_TOKEN_PAGES
-        value: "8"
+        value: "12"
       - key: GUARDIAN_MAX_INDEXED_CANDIDATES
         value: "48"
       - key: MAX_TX_PAGES

@@ -9,14 +9,14 @@ const CHAINS=[
  {key:'arbitrum',name:'Arbitrum One',id:42161,symbol:'ETH',explorer:'https://arbiscan.io',enabled:true},
  {key:'polygon',name:'Polygon',id:137,enabled:false},
  {key:'optimism',name:'OP Mainnet',id:10,enabled:false},
- {key:'avalanche',name:'Avalanche C-Chain',id:43114,enabled:false},
+ {key:'avalanche',name:'Avalanche C-Chain',id:43114,symbol:'AVAX',explorer:'https://snowtrace.io',enabled:true},
  {key:'solana',name:'Solana',id:'non-EVM',enabled:false}
 ];
 const byKey=Object.fromEntries(CHAINS.map(c=>[c.key,c]));
 const API=(window.GUARDIAN_API_URL||(['localhost','127.0.0.1'].includes(location.hostname)?'http://127.0.0.1:8000':location.origin)).replace(/\/$/,'');
 const walletPattern=/^0x[0-9a-fA-F]{40}$/;
-const chosen=new Set(['bsc']);
-const state={report:null,view:'assets',resultChain:'all',busy:false,scanLog:[],backendOK:false,assetFilter:'all',assetQuery:'',assetPageSize:60};
+const chosen=new Set(['bsc','ethereum','base','arbitrum','avalanche']);
+const state={report:null,view:'assets',resultChain:'all',busy:false,scanLog:[],backendOK:false,assetFilter:'all',assetQuery:'',assetPageSize:60,inventoryBusy:false};
 const h=(x)=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $id=(x)=>document.getElementById(x);
 const label=(str,tone='')=>`<span class="tag ${tone}">${h(str)}</span>`;
@@ -24,7 +24,7 @@ const supported=()=>CHAINS.filter(c=>c.enabled);
 const displayName=(key)=>byKey[key]?.name||key;
 const short=(x,n=12)=>{const s=String(x||'');return s.length>n+8?s.slice(0,n)+'…'+s.slice(-6):s;};
 function safeLink(url){try{const u=new URL(String(url));if(u.protocol!=='https:')return null;
- const hosts=['etherscan.io','bscscan.com','basescan.org','arbiscan.io','revoke.cash','debank.com','support.metamask.io','ethereum.org'];
+ const hosts=['etherscan.io','bscscan.com','basescan.org','arbiscan.io','snowtrace.io','revoke.cash','debank.com','support.metamask.io','ethereum.org'];
  return hosts.includes(u.hostname)?u.href:null;}catch{return null;}}
 function revokeURL(address,chain){const chainId=byKey[chain]?.id;return `https://revoke.cash/address/${address}/approvals?chainId=${chainId}`;}
 function anchor(text,url){const u=safeLink(url);return u?`<a class="mini-link" href="${h(u)}" target="_blank" rel="noopener noreferrer">${h(text)} ↗</a>`:'';}
@@ -40,7 +40,7 @@ function activeChains(){return state.report?(state.resultChain==='all'?state.rep
 function announce(msg,cls=''){ $id('error').textContent=msg; $id('error').dataset.type=cls; }
 function updateChosen(){const picks=supported().filter(c=>chosen.has(c.key));$id('networkSummary').textContent=picks.length===0?'SELECT NETWORKS':picks.length===1?picks[0].name:`${picks.length} NETWORKS SELECTED`;
  $id('selectedCount').textContent=`(${picks.length} SELECTED)`;$id('optionCount').textContent=`${picks.length}/${supported().length}`;$id('scanButton').disabled=!picks.length||state.busy||!state.backendOK;
- $id('scanHint').textContent=!state.backendOK?'WAITING FOR V2.6 LIVE API':picks.length?`${picks.map(c=>c.key.toUpperCase()).join(' + ')} // READY TO SCAN`:'NO NETWORK SELECTED';
+ $id('scanHint').textContent=!state.backendOK?'READ-ONLY API NOT VERIFIED':picks.length?`${picks.map(c=>c.key.toUpperCase()).join(' + ')} // READY TO SCAN`:'NO NETWORK SELECTED';
  if(state.report){const previous=new Set((state.report.requested_chains||state.report.chains.map(c=>c.chain)));const changed=previous.size!==chosen.size||[...chosen].some(k=>!previous.has(k));$id('scanHint').textContent=changed?'SCOPE CHANGED // PREVIOUS REPORT NOT UPDATED':'SCOPE MATCHES CURRENT REPORT'; if(changed){$id('warningStrip').dataset.stale='true';$id('warningStrip').setAttribute('title','Network selection changed. The report reflects the previous scan.');}else{$id('warningStrip').dataset.stale='false';}}}
 function drawOptions(){const q=$id('chainSearch').value.toLowerCase().trim();const html=[];
  for(const [heading,group] of [['LIVE ENGINE / SUPPORTED',CHAINS.filter(c=>c.enabled)],['ROADMAP / UNAVAILABLE',CHAINS.filter(c=>!c.enabled)]]){
@@ -51,14 +51,18 @@ function drawOptions(){const q=$id('chainSearch').value.toLowerCase().trim();con
 function openMenu(open){$id('networkMenu').hidden=!open;$id('networkTrigger').setAttribute('aria-expanded',String(open));if(open){drawOptions();$id('chainSearch').focus();}}
 $id('networkTrigger').addEventListener('click',()=>openMenu($id('networkMenu').hidden));
 $id('chainSearch').addEventListener('input',drawOptions);
-$id('networkOptions').addEventListener('change',e=>{const t=e.target.closest('[data-chain]');if(!t||!byKey[t.dataset.chain]?.enabled)return;t.checked?chosen.add(t.dataset.chain):chosen.delete(t.dataset.chain);updateChosen();drawOptions();});
+$id('networkOptions').addEventListener('change',e=>{const t=e.target.closest('[data-chain]');if(!t||!byKey[t.dataset.chain]?.enabled)return;// When all five are selected by default, clicking any one chain means 'only this chain'.
+ // Further clicks on unchecked chains add them to a custom multi-network scope.
+ if(chosen.size===supported().length&&!t.checked){chosen.clear();chosen.add(t.dataset.chain);}
+ else if(t.checked){chosen.add(t.dataset.chain);}else{chosen.delete(t.dataset.chain);}
+ updateChosen();drawOptions();});
 $id('selectAll').addEventListener('click',()=>{supported().forEach(c=>chosen.add(c.key));updateChosen();drawOptions();});
 $id('clearChains').addEventListener('click',()=>{chosen.clear();updateChosen();drawOptions();});
 $id('applyChains').addEventListener('click',()=>openMenu(false));
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#networkWrap'))openMenu(false);});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')openMenu(false);});
 function log(message,type=''){state.scanLog.push({t:new Date().toLocaleTimeString('en-GB',{hour12:false}),message,type});state.scanLog=state.scanLog.slice(-15);$id('auditLog').innerHTML=state.scanLog.map(x=>`<div><span class="time">[${h(x.t)}]</span> <span class="${h(x.type)}">${h(x.message)}</span></div>`).join('');}
-function setBusy(yes){state.busy=yes;$id('busyPanel').hidden=!yes;$id('scanButtonText').textContent=yes?'⌛ SCANNING BLOCKCHAIN…':'▶ RUN SECURITY SCAN';updateChosen();}
+function setBusy(yes){state.busy=yes;$id('busyPanel').hidden=!yes;$id('scanButtonText').textContent=yes?'EXPLORING…':'EXPLORE  ↗';updateChosen();}
 // Values supplied by V2.5 RC1 backend are exact decimal strings per scanned network.
 // Add as BigInt to avoid JS Number rounding; round ONCE after summing all networks.
 function usdPartial(chains){
@@ -97,9 +101,20 @@ function refreshSummary(){const chain=activeChains();const s=collect(chain);
  const previous=new Set((state.report.requested_chains||state.report.chains.map(c=>c.chain)));const changed=previous.size!==chosen.size||[...chosen].some(k=>!previous.has(k));$id('warningStrip').dataset.stale=changed?'true':'false';
  $id('workspaceDesc').textContent=`${chain.length} networks displayed / ${state.report.chains.length} scanned · ${new Date(state.report.timestamp*1000).toLocaleString('en-GB')}`;
 }
-function assetCategory(t){if(t.asset_category)return t.asset_category;if(t.possible_spam===true)return 'suspected_spam';if(t.balance_verification&&t.balance_verification!=='verified')return 'not_verified';if(t.classification==='review')return 'review';return t.contract_recognized?'recognized':'unverified_identity';}
+function assetCategory(t){if(t.asset_category==='suspected_spam')return 'suspected_spam';if((t.security_signals||[]).length)return 'review';if(t.asset_category)return t.asset_category;if(t.possible_spam===true)return 'suspected_spam';if(t.balance_verification&&t.balance_verification!=='verified')return 'not_verified';if(t.classification==='review')return 'review';return t.contract_recognized?'recognized':'unverified_identity';}
 function assetRank(t){return ({recognized:0,unverified_identity:1,not_verified:2,review:3,suspected_spam:4})[assetCategory(t)]??3;}
-function assetLabel(t){return ({recognized:'IDENTIFIED CONTRACT',unverified_identity:'IDENTITY UNVERIFIED',not_verified:'BALANCE NOT VERIFIED',review:'REVIEW REQUIRED',suspected_spam:'POTENTIAL SPAM'})[assetCategory(t)]||'UNVERIFIED';}
+function assetLabel(t){
+ if((t.security_signals||[]).some(x=>['HONEYPOT_SIGNAL','SELL_RESTRICTION_SIGNAL','IMPERSONATION_SIGNAL'].includes(x)))return 'HIGH RISK · PROVIDER SIGNAL';
+ if((t.security_signals||[]).length)return 'CONTRACT RISK · REVIEW';
+ if(assetCategory(t)==='unverified_identity')return (t.symbol&&t.symbol!=='UNKNOWN')?'METADATA FOUND · NOT VETTED':'METADATA UNAVAILABLE';
+ return ({recognized:'KNOWN CONTRACT · NOT SAFETY CLEARED',not_verified:'BALANCE NOT VERIFIED',review:'REVIEW REQUIRED',suspected_spam:'POTENTIAL SPAM'})[assetCategory(t)]||'UNVERIFIED';
+}
+function dexQuoteText(m){
+ if(!m||m.kind!=='INDICATIVE_POOL_QUOTE_NOT_EXECUTABLE_PRICE')return '';
+ const price=Number(m.price_usd),liq=Number(m.liquidity_usd);
+ if(!(price>0&&Number.isFinite(price)&&liq>=1000))return '';
+ return 'DEX indicative ≈ $'+price.toLocaleString('en-US',{maximumSignificantDigits:6})+'/token · NOT PORTFOLIO VALUE';
+}
 function row(name,description,middle='',right=''){return `<div class="resultrow"><div><b>${h(name)}</b><small>${h(description)}</small></div><div class="colmid">${middle}</div><div class="right">${right}</div></div>`;}
 function empty(title,details){return `<div class="empty-state"><strong>${h(title)}</strong><p>${h(details)}</p></div>`;}
 function explainer(title,body){return `<div class="explain"><strong>${h(title)}</strong> ${h(body)}</div>`;}
@@ -128,7 +143,7 @@ function buildAssets(chains){
  const nativeCount=chains.filter(c=>c.native_status==='verified'&&Number(c.native_balance)>0).length;
  const counts={all:all.length+nftCount+nativeCount,recognized:nativeCount,review:0,unpriced:nftCount};
  for(const x of all){if(assetCategory(x.token)==='recognized')counts.recognized++;if(['suspected_spam','review','not_verified'].includes(assetCategory(x.token)))counts.review++;if(!x.token.trusted_usd_eligible||x.token.usd_value==null)counts.unpriced++;}
- let out=`<div class="assets-intro"><div><div class="eyebrow content-title">THE ASSET REGISTER</div><h2>Everything discovered. Nothing silently hidden.</h2><p class="content-desc">Native coins, tokens, suspicious airdrops and indexed NFTs appear together. A missing price never removes a token; unknown identity does not imply fraud.</p></div><div class="inventory-total"><span>ASSET RECORDS</span><strong>${h(counts.all)}</strong></div></div>`;
+ let out=`<div class="assets-intro"><div><div class="eyebrow content-title">THE ASSET REGISTER</div><h2>Everything discovered. Nothing silently hidden.</h2><p class="content-desc">Native coins, tokens, suspicious airdrops and indexed NFTs appear together. Identity, market price and security are independent. DEX quotes are indicative, not trusted portfolio value; risk screening is bounded and cannot identify every malicious token.</p></div><div class="inventory-total"><span>ASSET RECORDS</span><strong>${h(counts.all)}</strong></div></div>`;
  const limited=chains.filter(c=>['SOURCE_UNAVAILABLE','PARTIAL_SOURCE_COVERAGE'].includes(c.coverage?.inventory_status));
  if(limited.length)out+=`<div class="inventory-notice" role="status"><span aria-hidden="true">ⓘ</span> Some indexers have partial coverage on ${h(limited.map(c=>displayName(c.chain)).join(', '))}. Assets outside indexed history may still be missing.</div>`;
  out+=`<div class="asset-filter"><label for="assetFilter">Asset view</label><select id="assetFilter"><option value="all" ${state.assetFilter==='all'?'selected':''}>ALL ASSETS (${counts.all})</option><option value="recognized" ${state.assetFilter==='recognized'?'selected':''}>IDENTIFIED (${counts.recognized})</option><option value="review" ${state.assetFilter==='review'?'selected':''}>REVIEW / SPAM (${counts.review})</option><option value="unpriced" ${state.assetFilter==='unpriced'?'selected':''}>UNPRICED (${counts.unpriced})</option></select><label for="assetSearch">Search assets</label><div class="asset-search-wrap"><span aria-hidden="true">⌕</span><input id="assetSearch" type="search" value="${h(state.assetQuery)}" placeholder="Token, name or contract · Enter to filter" aria-label="Search discovered assets" /></div></div>`;
@@ -149,19 +164,37 @@ function buildAssets(chains){
      shown++;const cat=assetCategory(t),spam=cat==='suspected_spam',tone=assetStatusClass(t);
      const url=safeLink(t.explorer_url);
      const notes=(t.review_reasons||[]).map(x=>`<li>${h(x)}</li>`).join('');
-     const details=`<details class="details"><summary>Evidence & contract details</summary><div class="mono-wrap"><div>Full contract: ${h(t.contract||'—')}</div><div>Balance: ${h(t.balance??'UNVERIFIED')}</div><div>Discovered by: ${h((t.discovered_by||[t.source||'unknown']).join(' + '))}</div><div>RPC: ${h(t.balance_verification||'unknown')}</div>${t.provider_balance_conflict?'<div>Indexer balances disagree; live RPC verification takes precedence</div>':''}${url?anchor('View on explorer',url):''}${notes?`<ul>${notes}</ul>`:''}</div></details>`;
-     const value=t.trusted_usd_eligible&&t.usd_value!=null?usdText(t.usd_value):'Unpriced / excluded';
+     const riskSignals=(Array.isArray(t.risk_labels)?t.risk_labels:[]).slice(0,18);
+     const dex=t.dex_market||null;
+     const dexEvidence=dex?`<div>DEX evidence: ${h(dex.dex)} · Pool: ${h(short(dex.pair||'',16))} · Liquidity USD: ${h(numText(dex.liquidity_usd,2))} · Observed: ${h(dex.observed_at?new Date(dex.observed_at*1000).toLocaleString('en-GB'):'—')} · NOT A SELL QUOTE</div>`:'';
+     const securityEvidence=`<div>Security screening: ${h(t.risk_screening_status||'NOT ASSESSED')} · Signals are not proof of safety or a complete phishing audit</div>`;
+     const riskEvidence=riskSignals.length?`<div class="risk-signals">${riskSignals.map(x=>label(x,'')).join('')}</div><div>Assessment: ${h(t.risk_assessment?.priority||'NOT ASSESSED')} · Balance evidence: ${h(t.risk_assessment?.balance_evidence||'NOT VERIFIED')}</div>`:'';
+     const details=`<details class="details"><summary>Evidence & contract details</summary><div class="mono-wrap"><div>Full contract: ${h(t.contract||'—')}</div><div>Balance: ${h(t.balance??'UNVERIFIED')}</div><div>Discovered by: ${h((t.discovered_by||[t.source||'unknown']).join(' + '))}</div><div>RPC: ${h(t.balance_verification||'unknown')}</div>${t.provider_balance_conflict?'<div>Indexer balances disagree; live RPC verification takes precedence</div>':''}${url?anchor('View on explorer',url):''}${riskEvidence}${securityEvidence}${dexEvidence}${notes?`<ul>${notes}</ul>`:''}</div></details>`;
+     const value=t.trusted_usd_eligible&&t.usd_value!=null?usdText(t.usd_value):(dexQuoteText(t.dex_market)||'Price unavailable · not $0');
      out+=assetCard({symbol:t.symbol||'UNKNOWN',name:t.name||'Unidentified token',chain:displayName(c.chain),contract:t.contract,amount:t.display_balance||numText(t.balance,8),value,status:assetLabel(t),statusTone:tone,type:'token',details});
    }
    remaining+=Math.max(0,tokens.length-state.assetPageSize);
    if(showNfts){for(const nft of nfts.slice(0,state.assetPageSize)){
        const url=safeLink(nft.explorer_url);
        const details=`<details class="details"><summary>Indexed NFT evidence</summary><div class="mono-wrap">Contract: ${h(nft.contract||'—')} · Token #${h(nft.token_id||'—')} · Source: ${h(nft.source||'indexer')}${url?anchor('View on explorer',url):''}</div></details>`;
-       shown++;out+=assetCard({symbol:nft.symbol||'NFT',name:nft.name||'Unknown NFT',chain:displayName(c.chain),contract:nft.contract,amount:`${nft.balance||'1'} item(s)`,value:'Unpriced',status:'INDEXER ONLY',statusTone:'unknown',type:'nft',details});
+       const checked=nft.verification_status==='ONCHAIN_HOLDING_VERIFIED_AT_BLOCK';
+       const disputed=nft.verification_status==='ONCHAIN_NOT_HELD_AT_BLOCK';
+       const nftStatus=checked?'OWNERSHIP VERIFIED':disputed?'NOT HELD AT SNAPSHOT':'INDEXER ONLY';
+       shown++;out+=assetCard({symbol:nft.symbol||'NFT',name:nft.name||'Unknown NFT',chain:displayName(c.chain),contract:nft.contract,amount:disputed?'0 — disputed indexer report':`${nft.balance??'?'} item(s)`,value:'Unpriced',status:nftStatus,statusTone:checked?'identified':'unknown',type:'nft',details});
      }remaining+=Math.max(0,nfts.length-state.assetPageSize);}
    if(!showNative&&!tokens.length&&!(showNfts&&nfts.length))out+=empty('NO MATCHING ASSETS','No matches in this filtered view. Source coverage may be incomplete.');
    const assetMeta=c.coverage?.asset_valuation||{};
    if(assetMeta.candidates_not_checked>0)out+=`<div class="chain-footnote">${h(assetMeta.candidates_not_checked)} contract balances await direct RPC verification and remain visible without a trusted USD value.</div>`;
+   // On-chain discovery continuation is DISTINCT from UI-only "LOAD NEXT 60".
+   // It is available only when the source published a resumable page cursor.
+   const resumable=(c.coverage?.inventory_sources||[]).filter(x=>['blockscout-compatible','blockscout-nft','moralis','alchemy','alchemy-nft'].includes(x.name)&&x.state==='partial'&&x.next_page_params);
+   if(resumable.length){
+     out+=`<div class="source-pagination"><strong>MORE INDEXER PAGES AVAILABLE</strong><small>Fetch another provider page. New tokens are unpriced and not yet RPC-verified; historical completeness remains unknown.</small>`;
+     for(const x of resumable){out+=`<button type="button" class="button button-small button-quiet" data-continue-inventory data-chain="${h(c.chain)}" data-source="${h(x.name)}" ${state.inventoryBusy?'disabled':''}>SCAN NEXT SOURCE PAGE · ${h(x.name)}</button>`;}
+     out+=`</div>`;
+   }else if((c.coverage?.inventory_sources||[]).some(x=>x.state==='partial')){
+     out+=`<div class="chain-footnote">Indexer inventory remains partial; no usable next cursor was provided. Re-scan or check provider status.</div>`;
+   }
    out+=`</section>`;
  }
  if(remaining)out+=`<div class="asset-paging"><span><strong>${shown} visible</strong> · ${remaining} more indexed assets in this scan</span><button type="button" class="button button-small button-quiet" data-show-more-assets>LOAD NEXT 60 PER CHAIN</button></div>`;
@@ -170,10 +203,10 @@ function buildAssets(chains){
 }
 function buildApprovals(chains){let out=heading('PERMISSION CONTROL / APPROVAL EVIDENCE','Allowances and spenders are reported only for discovered and queried pairs.');let found=0;
  for(const c of chains){for(const a of(c.approvals||[])){found++;
- const desc=`${displayName(c.chain)} · Token ${short(a.token_contract)} · Spender ${short(a.spender)} · ${a.reason||a.kind||'permission'}`;
+ const desc=`${displayName(c.chain)} · ${a.permission_standard||a.kind||'Permission'} · Token ${short(a.token_contract)} · Spender ${short(a.spender)} · ${a.reason||'Current permission found in bounded discovery'}`;
  const url=safeLink(a.evidence?.explorer_url);
  const middle=`<div class="mono-wrap">${h(a.allowance??a.raw_allowance??'UNKNOWN')}</div>${url?anchor('VERIFY EVIDENCE',url):''}`;
- out+=row(a.token_symbol||a.kind||'TOKEN APPROVAL',desc,middle,label(a.unlimited?'UNLIMITED':'ACTIVE IN SAMPLE',a.unlimited?'fail':'warn'));
+ out+=row(a.token_symbol||a.kind||'TOKEN APPROVAL',desc,middle,label(a.risk_severity==='ELEVATED_EXPOSURE'?'ELEVATED EXPOSURE':'ACTIVE / REVIEW',a.risk_severity==='ELEVATED_EXPOSURE'?'fail':'warn'));
  }}if(!found)out+=empty('0 APPROVALS DISCOVERED','No active permission was found among the checked candidates. This does not prove that no permissions exist.');
  out+=explainer('CRITICAL /','Zero discovered approvals do not establish zero actual approvals. Historical events, indexers, Permit2 and NFT operator permissions may remain unchecked.');
  for(const c of chains){out+=`<div class="ref-row"><strong>${h(displayName(c.chain))}</strong><span>${h(c.coverage?.approvals_completeness||'UNKNOWN')}</span>${anchor('COMPARE ON REVOKE.CASH',revokeURL(state.report.address, c.chain))}</div>`;}
@@ -183,7 +216,7 @@ function buildDelegations(chains){let out=heading('ACCOUNT DELEGATION / EIP-7702
  out+=explainer('TRUST BOUNDARY /','A documented MetaMask delegate is not evidence of compromise; delegated capabilities have not been fully audited.');return out;}
 function buildEvidence(chains){let out=heading('DATA COVERAGE / SOURCE LEDGER','Report only successfully retrieved sources. Coverage can vary by network.');
  for(const c of chains){const q=c.quality||{};const v=c.coverage||{};out+=`<div class="section-mark">${h(displayName(c.chain))} / BLOCK #${h(c.block??'N/A')} ${label(q.status||'UNKNOWN','warn')}</div>`;
- const fields=[['RPC live',v.rpc],['Token indexer',v.token_index],['Tx indexer',v.transactions],['USD quotes',v.usd_prices],['Event logs / ERC-20',v.approval_event_logs?.status],['NFT operators',v.nft_operator_event_logs?.status],['Permit2 events',v.permit2_internal?.status],['Approval completeness',v.approvals_completeness],['Allowance probes completed',v.allowances_checked],['Allowance probe errors',v.allowance_probe_errors?.count]];
+ const fields=[['RPC live',v.rpc],['Token indexer',v.token_index],['Tx indexer',v.transactions],['USD quotes',v.usd_prices],['Event logs / ERC-20',v.approval_event_logs?.status],['NFT operators',v.nft_operator_event_logs?.status],['Permit2 events',v.permit2_internal?.status],['Approval completeness',v.approvals_completeness],['Allowance probes completed',v.allowances_checked],['Allowance probe errors',v.allowance_probe_errors?.count],['Inventory continuation', (v.inventory_sources||[]).map(x=>`${x.name}: ${x.state} / ${x.pages_fetched??'?'} page(s)`).join(' | ')]];
  for(const [name,val] of fields)out+=`<div class="evidence-line"><span>${h(name)}</span><code>${h(val??'UNAVAILABLE')}</code></div>`;
  if(q.unresolved?.length)out+=`<details class="details"><summary>SHOW ${q.unresolved.length} UNCOVERED LIMITS</summary><div class="mono-wrap">${q.unresolved.map(v=>`<div>• ${h(v)}</div>`).join('')}</div></details>`;
  }out+=explainer('EVIDENCE POLICY /','A wallet address cannot reveal spyware installed on a device. Complete historical approval coverage has not been established.');return out;}
@@ -200,19 +233,28 @@ function render(){if(!state.report)return;const rs=activeChains();refreshSummary
  $id('auditAddress').textContent=state.report.address;
 }
 function populateResultFilter(){const sel=$id('resultChain');sel.replaceChildren();for(const c of [{key:'all',name:'ALL SCANNED NETWORKS'},...state.report.chains.map(c=>({key:c.chain,name:displayName(c.chain)}))]){const o=document.createElement('option');o.value=c.key;o.textContent=c.name;sel.appendChild(o);}sel.value='all';}
-async function scan(event){event.preventDefault();if(window.GUARDIAN_PUBLIC_PREVIEW){announce('LIVE SCAN UNAVAILABLE: the reviewed V2.6 API is not ready.');return;}if(state.busy)return;if(!state.backendOK){announce('LIVE API V2.6 is not ready. No scan was performed.');return;}const address=$id('wallet').value.trim();const chains=supported().filter(c=>chosen.has(c.key)).map(c=>c.key);
- announce('');if(!walletPattern.test(address)){announce('ERROR 0x01: Wallet address must be 0x followed by 40 hexadecimal characters.');return;}if(!chains.length){announce('ERROR 0x02: Select at least one blockchain.');return;}
+async function scan(event){event.preventDefault();if(window.GUARDIAN_PUBLIC_PREVIEW){announce('Live exploration unavailable: release pin is not verified.');return;}if(state.busy)return;if(!state.backendOK){announce('Read-only API is not available or release pin has not been verified. No scan was performed.');return;}const address=$id('wallet').value.trim();const chains=supported().filter(c=>chosen.has(c.key)).map(c=>c.key); // Respect user-selected scan scope; all five remain the initial default
+ announce('');if(!walletPattern.test(address)){announce('ERROR 0x01: Wallet address must be 0x followed by 40 hexadecimal characters.');return;}if(!chains.length){announce('No supported networks available.');return;}
  state.report=null;$id('report').hidden=true;$id('report').classList.remove('active');state.scanLog=[];
  log('INIT_FORENSIC_READONLY_ENGINE');log('TARGET_VALIDATED');log('SCOPE = '+chains.join(',').toUpperCase());setBusy(true);
  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),180000);
  try{const resp=await fetch(API+'/api/scan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({address,chains}),signal:controller.signal});
   if(!resp.ok){let message='';try{const err=await resp.json();if(typeof err.detail==='string')message=' — '+err.detail.slice(0,150);}catch{}throw new Error(`HTTP ${resp.status}${message}`);}
-  const data=await resp.json();if(!data||!Array.isArray(data.chains)||data.chains.length!==chains.length||data.chains.some(c=>!chains.includes(c.chain))||!walletPattern.test(data.address||'')||data.address.toLowerCase()!==address.toLowerCase())throw new Error('Backend response mismatch');
-  state.report=data;state.view='assets';state.resultChain='all';state.assetFilter='all';state.assetQuery='';state.assetPageSize=60;populateResultFilter();
+  const data=await resp.json();if(!data||!Array.isArray(data.chains)||data.chains.length!==chains.length||data.chains.some(c=>!chains.includes(c.chain))||!walletPattern.test(data.address||'')||data.address.toLowerCase()!==address.toLowerCase()||data.intelligence_v3?.schema!=='guardian360.evidence.v3.0.dev1')throw new Error('Backend response mismatch or missing V3 evidence');
+  state.report=data;state.view='assets';state.resultChain='all';state.assetFilter='all';state.assetQuery='';state.assetPageSize=60;state.additionalDiscovered=0;populateResultFilter();
   for(const c of data.chains){log(`${c.chain.toUpperCase()} RPC ${c.native_status==='verified'?'OK':'UNVERIFIED'}`,c.native_status==='verified'?'ok':'warn');if(c.quality?.status!=='complete')log(`${c.chain.toUpperCase()} DATA COVERAGE INCOMPLETE`,'warn');}
   log('NO SAFETY CLEARANCE / EVIDENCE INCOMPLETE','warn');log('REPORT_READY','ok');
   if(window.GuardianAnalytics)window.GuardianAnalytics.event('scan_complete');
-  $id('report').hidden=false;$id('report').classList.add('active');render();$id('report').scrollIntoView({behavior:'smooth',block:'start'});
+  $id('report').hidden=false;$id('report').classList.add('active');document.body.classList.add('has-report');
+  const words=data.intelligence_v3?.simple;
+  const answers=$id('v3PlainAnswers');
+  if(words && answers){
+    answers.innerHTML='<div><h3>What we found</h3><p>'+h(words.headline)+'</p></div>'+
+      '<div><h3>What it means</h3><p>'+h(words.what_this_means)+'</p></div>'+
+      '<div><h3>What to do next</h3><p>'+h(words.what_to_do_next)+'</p></div>';
+    answers.hidden=false;
+  }else if(answers){answers.hidden=true;}
+  render();$id('report').scrollIntoView({behavior:'smooth',block:'start'});
  }catch(e){log('SCAN_ERROR '+String(e.message||e),'warn');announce('Scan failed: '+(e.name==='AbortError'?'request timed out':e.message)+' — verify the selected scan API is online.');}
  finally{clearTimeout(timer);setBusy(false);}}
 $id('scanForm').addEventListener('submit',scan);
@@ -229,10 +271,66 @@ $id('tabcontent').addEventListener('input',e=>{if(e.target.id!=='assetSearch')re
   const next=$id('assetSearch');if(next){next.focus({preventScroll:true});try{next.setSelectionRange(Math.min(pos,value.length),Math.min(pos,value.length));}catch{}}},180);
 });
 $id('tabcontent').addEventListener('change',e=>{if(e.target.id==='assetSearch'){clearTimeout(assetSearchDebounce);state.assetQuery=String(e.target.value||'').trim().slice(0,100);state.assetPageSize=60;renderTab();}});
+$id('tabcontent').addEventListener('click',async e=>{
+ const button=e.target.closest('[data-continue-inventory]');
+ if(!button||!state.report||state.inventoryBusy||!state.backendOK)return;
+ const chain=String(button.dataset.chain||''),source=String(button.dataset.source||'');
+ if(!byKey[chain]?.enabled||!['blockscout-compatible','blockscout-nft','moralis','alchemy','alchemy-nft'].includes(source))return;
+ const reportChain=state.report.chains.find(x=>x.chain===chain);
+ const record=(reportChain?.coverage?.inventory_sources||[]).find(x=>x.name===source);
+ if(!record?.next_page_params||record.state!=='partial')return;
+ state.inventoryBusy=true;button.disabled=true;button.textContent='FETCHING NEXT INDEXER PAGE…';
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),29000);
+ try{
+  const response=await fetch(API+'/api/inventory/continue',{
+   method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({address:state.report.address,chain,source,cursor:record.next_page_params}),
+   signal:controller.signal});
+  if(!response.ok)throw new Error(`HTTP ${response.status} — indexer page unavailable`);
+  const payload=await response.json();
+  if(payload.chain!==chain||payload.source!==source||!Array.isArray(payload.tokens)||payload.revoke_enabled!==false||payload.global_completeness!=='NOT_ESTABLISHED')throw new Error('Unexpected indexer response');
+  const known=new Set((reportChain.tokens||[]).map(t=>String(t.contract||'').toLowerCase()));
+  let added=0;
+  for(const t of payload.tokens){
+   const address=String(t.contract||'').toLowerCase();
+   if(!walletPattern.test(address)||known.has(address))continue;
+   // This endpoint never authorizes a price or verified balance.
+   reportChain.tokens.push({...t,usd_price:null,usd_value:null,trusted_usd_eligible:false,
+                             balance_verification:'not_checked_continuation'});
+   known.add(address);added++;
+  }
+  const knownNFT=new Set((reportChain.nft_assets||[]).map(t=>`${String(t.contract).toLowerCase()}:${t.standard}:${String(t.token_id)}`));
+  for(const nft of(Array.isArray(payload.nft_assets)?payload.nft_assets:[])){
+   const contract=String(nft.contract||'').toLowerCase(),tokenId=String(nft.token_id||'');
+   const identity=`${contract}:${String(nft.standard)}:${tokenId}`;
+   if(!walletPattern.test(contract)||!['ERC-721','ERC-1155'].includes(nft.standard)||!/^\d{1,80}$/.test(tokenId)||knownNFT.has(identity))continue;
+   reportChain.nft_assets.push({...nft,usd_value:null,verification_status:'INDEXER_REPORTED_NOT_ONCHAIN_RECHECKED'});
+   knownNFT.add(identity);added++;
+  }
+  record.next_page_params=payload.next_page_params||null;
+  record.state=payload.source_pages_exhausted?'exhausted':'partial';
+  record.observations=(Number(record.observations)||0)+Number(payload.fetched_records||0);
+  record.pages_fetched=(Number(record.pages_fetched)||0)+1;
+  reportChain.coverage.inventory_status=(reportChain.coverage.inventory_sources||[]).every(x=>x.state==='exhausted')?'SOURCE_PAGES_EXHAUSTED_NOT_GLOBAL':'PARTIAL_SOURCE_COVERAGE';
+  // Source continuation adds records after the initial V3 evidence projection:
+  // explicitly mark the plain-language summary as an INITIAL-SCAN snapshot.
+  state.additionalDiscovered=(state.additionalDiscovered||0)+added;
+  const answers=$id('v3PlainAnswers');
+  if(answers){
+    let note=$id('v3ContinuationNote');
+    if(!note){note=document.createElement('p');note.id='v3ContinuationNote';answers.appendChild(note);}
+    note.textContent=`${state.additionalDiscovered} additional unverified asset records were loaded from indexer pages. The initial evidence and risk summary above has NOT been re-verified or repriced.`;
+  }
+  log(`${chain.toUpperCase()} ${source}: ${added} NEW UNVERIFIED ASSETS`,'ok');
+  announce(`${displayName(chain)}: ${added} additional token/NFT records discovered. Balances await on-chain verification; coverage may remain partial.`);
+  render();
+ }catch(err){announce(`Unable to continue ${displayName(chain)} indexer: ${err.name==='AbortError'?'request timed out':err.message}. Previously scanned assets were retained.`);}
+ finally{clearTimeout(timer);state.inventoryBusy=false;renderTab();}
+});
 $id('tabcontent').addEventListener('click',e=>{if(e.target.closest('[data-show-more-assets]')){state.assetPageSize+=60;renderTab();}});
 $id('scrollTop').addEventListener('click',()=>window.scrollTo({top:0,behavior:'smooth'}));
 $id('pasteWallet').addEventListener('click',async()=>{try{const text=(await navigator.clipboard.readText()).trim();if(!walletPattern.test(text)){announce('Clipboard does not contain a valid EVM address.');return;}$id('wallet').value=text;announce('');}catch{announce('Unable to read the clipboard; use Command + V.');}});
-$id('exportJSON').addEventListener('click',()=>{if(!state.report)return;const b=new Blob([JSON.stringify(state.report,null,2)],{type:'application/json'});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=`guardian360-v2.6-live-readonly-${state.report.address.slice(0,10)}-${state.report.chains.map(c=>c.chain).join('-')}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);});
+$id('exportJSON').addEventListener('click',()=>{if(!state.report)return;const b=new Blob([JSON.stringify(state.report,null,2)],{type:'application/json'});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=`guardian360-v2.6.1-live-readonly-${state.report.address.slice(0,10)}-${state.report.chains.map(c=>c.chain).join('-')}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);});
 async function health(){
  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),10000);
  state.backendOK=false;updateChosen();
@@ -240,7 +338,7 @@ async function health(){
   const r=await fetch(API+'/api/health',{signal:controller.signal,cache:'no-store'});
   if(!r.ok)throw Error('HTTP '+r.status);
   const data=await r.json();
-  if(!data.ok||data.version!==window.GUARDIAN_REQUIRED_API_VERSION||data.scan_enabled!==true||data.revoke_endpoints!==false||data.wallet_signing!==false||!window.GUARDIAN_REQUIRED_RELEASE_ID||data.release_id!==window.GUARDIAN_REQUIRED_RELEASE_ID){
+  if(!data.ok||data.version!==window.GUARDIAN_REQUIRED_API_VERSION||data.scan_enabled!==true||data.revoke_endpoints!==false||data.wallet_signing!==false||data.universal_intelligence?.schema!=='guardian360.evidence.v3.0.dev1'||!window.GUARDIAN_REQUIRED_RELEASE_ID||data.release_id!==window.GUARDIAN_REQUIRED_RELEASE_ID){
    throw Error('API release mismatch or scan disabled');
   }
   state.backendOK=true;
@@ -251,7 +349,7 @@ async function health(){
   state.backendOK=false;
   $id('apiLed').classList.add('off');
   $id('apiStatus').textContent='LIVE API UNAVAILABLE';
-  announce('Live scan blocked: V2.6 backend is unavailable or incompatible. Refresh after the backend deployment.');
+  announce('Live exploration is disabled until this candidate is matched to an independently verified read-only API release.');
  }finally{clearTimeout(timer);updateChosen();}
 }
 updateChosen();drawOptions();health();

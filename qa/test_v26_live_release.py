@@ -5,9 +5,9 @@ sys.path.insert(0,str(ROOT/'backend'))
 from public_api import app, public_health
 
 def test_live_public_route_boundary():
-    assert {r.path for r in app.routes}=={'/api/health','/api/chains','/api/scan'}
+    assert {r.path for r in app.routes}=={'/api/health','/api/chains','/api/scan','/api/inventory/continue'}
     h=public_health()
-    assert h['version']=='2.6.0-public-readonly'
+    assert h['version']=='2.6.1-public-readonly'
     assert h['wallet_signing'] is False
     assert h['revoke_endpoints'] is False
     assert h['audit_coverage'].startswith('INCOMPLETE')

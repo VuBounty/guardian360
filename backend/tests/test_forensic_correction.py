@@ -31,7 +31,7 @@ def test_fake_eth_ticker_is_not_native_eth():
 
 def test_recognized_usdc_is_in_trusted_partial_total_only_with_price():
     legit = f.classify_token({'symbol': 'USDC', 'contract': '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48',
-                              'balance': '10', 'usd_value': '10.05'}, 'ethereum')
+                              'balance': '10', 'usd_value': '10.05', 'balance_verification':'verified', 'price_source':'defillama_by_chain_and_contract'}, 'ethereum')
     unknown = f.classify_token({'symbol': 'FOMO', 'contract': '0x1111111111111111111111111111111111111111',
                                 'balance': '200', 'usd_value': '700'}, 'ethereum')
     out = f.summarize_forensic([{'native_usd': '0.3', 'native_balance': '0.0001', 'tokens': [legit, unknown]}])

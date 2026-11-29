@@ -19,7 +19,7 @@ jobs:
           node-version: '20'
       - run: python -m pip install -r backend/requirements.txt
       - run: PYTHONPATH=backend python -m pytest -q backend/tests qa
-      - run: python -m compileall -q backend/main.py backend/forensic.py backend/asset_valuation.py backend/public_api.py
+      - run: python -m compileall -q backend/main.py backend/forensic.py backend/asset_valuation.py backend/public_api.py backend/evidence_v3.py backend/intelligence_v31.py backend/alchemy_inventory_v31.py
       - run: node --check docs/app.js && node --check docs/config.js
-      - run: node qa/test_v25_rc1_ui.cjs && node qa/test_v26_ui.cjs
+      - run: node qa/test_v25_rc1_ui.cjs && node qa/test_v26_ui.cjs && node qa/test_v261_ui.cjs && node qa/test_v3_ui.cjs
       - run: python qa/check_english_release.py

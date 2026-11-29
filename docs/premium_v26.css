@@ -179,3 +179,12 @@ header.wrap nav{min-height:80px;padding:8px 0;display:flex;justify-content:space
  .chain-source-summary{max-width:145px}.chain-group-right .coverage-tag{font-size:7px}
  .asset-entry{padding:10px 9px}
 }
+
+/* V2.6.1: source-level pagination is not the same as presentation paging. */
+.source-pagination{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:12px 16px 18px;padding:12px 14px;border:1px solid rgba(124,188,223,.3);border-radius:12px;background:rgba(18,55,77,.35)}
+.source-pagination strong{font-size:11px;letter-spacing:.08em;color:#9fe1ef}
+.source-pagination small{flex-basis:100%;color:#a9b6c7;font-size:12px;line-height:1.5}
+.source-pagination button{white-space:normal;text-align:center}
+.risk-signals{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}
+.risk-signals .tag{font-size:10px;letter-spacing:.02em}
+@media(max-width:670px){.source-pagination{margin:10px 8px 16px}.source-pagination button{width:100%}}

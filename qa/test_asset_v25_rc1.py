@@ -201,7 +201,7 @@ def test_api_multichain_response_has_consistent_value_by_chain(monkeypatch):
     assert data['summary']['audit_quality']=='INCOMPLETE'
     assert data['summary']['security_clearance'] is False
     assert data['summary']['all_approvals_status']=='UNKNOWN_INCOMPLETE'
-    assert set(route.path for route in public_api.app.routes)=={'/api/health','/api/chains','/api/scan'}
+    assert set(route.path for route in public_api.app.routes)=={'/api/health','/api/chains','/api/scan','/api/inventory/continue'}
 
 
 def test_p04_attestation_conservative_go_gate():

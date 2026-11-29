@@ -20,9 +20,15 @@ from revoke_engine import normalize_request, verify_request, inspect_receipt, Un
 from analytics import router as analytics_router, record_aggregate_scan
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
-from forensic import classify_token, classify_delegation, evaluate_coverage, summarize_forensic, exact_balance
+from forensic import classify_token, classify_delegation, evaluate_coverage, summarize_forensic, exact_balance, annotate_permission
 from asset_valuation import BSC_CATALOG, ETHEREUM_CATALOG, reconcile_assets, native_usd_quote
-from inventory_sources import union_token_candidates, asset_register, inventory_status
+from inventory_sources import union_token_candidates, asset_register, inventory_status, validated_page_cursor, discovered_observation
+from subject_v3 import classify_code, decode_eip1967_storage, EIP1967_IMPLEMENTATION, EIP1967_ADMIN
+from evidence_v3 import project_v3
+from intelligence_v31 import build_assessment
+from token_evidence_v31 import enrich_tokens
+from alchemy_inventory_v31 import (alchemy_enabled, alchemy_token_index, alchemy_rpc_url,
+                                   alchemy_nft_enabled, alchemy_nft_index)
 
 ADDRESS = re.compile(r"^0x[0-9a-fA-F]{40}$")
 APPROVAL_TOPIC = "0x8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925"
@@ -36,14 +42,17 @@ KNOWN_TOKENS = {
     "bsc": list(BSC_CATALOG),
     "base": [("USDC", "0x833589fCD6EDB6E08f4c7C32D4f71b54bdA02913", 6)],
     "arbitrum": [("USDC", "0xaf88d065e77c8cC2239327C5EDb3A432268e5831", 6)],
+    "avalanche": [],  # No assumed-curated contracts; discover dynamically.
 }
 CHAINS = {
     "bsc": dict(name="BNB Smart Chain", id=56, symbol="BNB", rpc="https://bsc-dataseed.bnbchain.org", explorer="https://bscscan.com", indexer="https://blockscout.routescan.io/56/api/v2"),
     "ethereum": dict(name="Ethereum", id=1, symbol="ETH", rpc="https://ethereum-rpc.publicnode.com", explorer="https://etherscan.io", indexer="https://eth.blockscout.com/api/v2"),
     "base": dict(name="Base", id=8453, symbol="ETH", rpc="https://base-rpc.publicnode.com", explorer="https://basescan.org", indexer="https://base.blockscout.com/api/v2"),
     "arbitrum": dict(name="Arbitrum One", id=42161, symbol="ETH", rpc="https://arbitrum-one-rpc.publicnode.com", explorer="https://arbiscan.io", indexer="https://arbitrum.blockscout.com/api/v2"),
+    "avalanche": dict(name="Avalanche C-Chain", id=43114, symbol="AVAX", rpc="https://api.avax.network/ext/bc/C/rpc", explorer="https://snowtrace.io", indexer=""),
 }
-MAX_TOKEN_PAGES = max(1, min(20, int(os.getenv("MAX_TOKEN_PAGES", "8"))))
+# Bounded to protect the public service; continuation fetches one extra page per request.
+MAX_TOKEN_PAGES = max(1, min(80, int(os.getenv("MAX_TOKEN_PAGES", "16"))))
 MAX_TX_PAGES = max(1, min(5, int(os.getenv("MAX_TX_PAGES", "2"))))
 LOG_LOOKBACK = max(0, min(10000, int(os.getenv("APPROVAL_LOG_LOOKBACK_BLOCKS", "2500"))))
 MAX_LOG_TOKEN_CONTRACTS = 12
@@ -59,12 +68,27 @@ class ScanRequest(BaseModel):
     address: str = Field(min_length=42, max_length=42)
     # None keeps backwards compatibility with V1.1.1 clients.
     # Explicit empty/unknown lists are rejected: never silently scan all chains.
-    chains: list[str] | None = Field(default=None, min_length=1, max_length=4)
+    chains: list[str] | None = Field(default=None, min_length=1, max_length=5)
 
 
 
 def short_error(exc: Exception) -> str:
-    return (type(exc).__name__ + ": " + str(exc))[:180]
+    """Public diagnostics never echo upstream URLs, headers or credential text.
+
+    RPC/indexer exceptions routinely include request URLs with API keys in the
+    query or path. Raw exception messages must not enter public scan JSON.
+    """
+    if isinstance(exc, httpx.HTTPStatusError):
+        return f'UPSTREAM_HTTP_{exc.response.status_code}'
+    if isinstance(exc, httpx.TimeoutException) or isinstance(exc, TimeoutError):
+        return 'UPSTREAM_TIMEOUT'
+    if isinstance(exc, ValueError) and 'RPC chain ID mismatch' in str(exc):
+        return 'RPC chain ID mismatch'
+    if isinstance(exc, ValueError):
+        return 'UPSTREAM_INVALID_RESPONSE'
+    if isinstance(exc, RuntimeError):
+        return 'UPSTREAM_RUNTIME_ERROR'
+    return type(exc).__name__[:50] + '_UPSTREAM_ERROR'
 
 
 def encode_address(address: str) -> str:
@@ -123,11 +147,30 @@ async def eth_call(client: httpx.AsyncClient, url: str, contract: str, data: str
     return int(value, 16)
 
 
+def choose_inventory_indexer(chain: str, cfg: dict) -> str:
+    """Prefer an explicitly configured indexer, then an opt-in keyed Pro API.
+
+    Blockscout Pro is NOT universally free: Base may require a paid plan.
+    This resolver never assumes that a key implies successful chain coverage.
+    """
+    configured = os.getenv('INDEXER_' + chain.upper())
+    if configured is not None:
+        return configured
+    key = os.getenv('BLOCKSCOUT_PRO_API_KEY')
+    enabled = {x.strip().lower() for x in
+               os.getenv('G360_BLOCKSCOUT_PRO_CHAINS',
+                         'ethereum,arbitrum').split(',') if x.strip()}
+    if key and chain in enabled and chain in CHAINS:
+        return f"https://api.blockscout.com/{CHAINS[chain]['id']}/api/v2"
+    return cfg['indexer']
+
+
 async def indexer_get(client: httpx.AsyncClient, base: str, path: str, params: dict | None = None) -> Any:
     url = base.rstrip("/") + path
     query = dict(params or {})
-    # Security boundary: Routescan paid credentials must never be forwarded to
-    # arbitrary INDEXER_* overrides, or stored in query strings/access logs.
+    # Credentials are attached ONLY to exact, explicitly trusted HTTPS hosts.
+    # Never forward a Pro/Routescan key to arbitrary INDEXER_* overrides.
+    # Never echo upstream URLs in public errors or log request.query.
     parsed = urlsplit(base)
     headers: dict[str, str] = {}
     if parsed.scheme == "https" and parsed.hostname == "blockscout.routescan.io":
@@ -135,41 +178,64 @@ async def indexer_get(client: httpx.AsyncClient, base: str, path: str, params: d
         if not key:
             raise RuntimeError("Routescan Blockscout indexer requires a paid API key")
         headers["x-api-key"] = key
+    elif parsed.scheme == 'https' and parsed.hostname == 'api.blockscout.com':
+        # The /{id}/api/v2 path is pinned to the four supported networks.
+        allowed = {f"/{c['id']}/api/v2" for c in CHAINS.values()}
+        if (parsed.port is not None or parsed.path.rstrip('/') not in allowed
+                or parsed.username is not None or parsed.password is not None
+                or parsed.query or parsed.fragment):
+            raise RuntimeError('Untrusted Blockscout Pro API base URL')
+        key = os.getenv('BLOCKSCOUT_PRO_API_KEY')
+        if not key or not key.startswith('proapi_') or len(key) > 256:
+            raise RuntimeError('Blockscout Pro API credential not configured')
+        query['apikey'] = key
     response = await client.get(url, params=query, headers=headers, timeout=12)
     response.raise_for_status()
     return response.json()
 
 
-async def indexer_pages(client: httpx.AsyncClient, base: str, path: str, limit: int, params: dict | None = None) -> tuple[list[dict], bool]:
-    """Bounded cursor walk: preserve fetched pages if a later page fails.
+class IndexerPages(tuple):
+    """Backwards-compatible (rows, complete) with pagination provenance."""
+    def __new__(cls, items, complete, next_page_params=None, pages_fetched=0,
+                truncated_reason=None):
+        obj = tuple.__new__(cls, (items, complete))
+        obj.next_page_params = next_page_params
+        obj.pages_fetched = pages_fetched
+        obj.truncated_reason = truncated_reason
+        return obj
 
-    False means more pages may exist or a page failed; no implication that the
-    network's asset catalog is exhaustive. Cycle detection prevents bad cursors.
+
+async def indexer_pages(client: httpx.AsyncClient, base: str, path: str,
+                        limit: int, params: dict | None = None) -> IndexerPages:
+    """Bounded keyset pagination; retain all rows from successful pages.
+
+    Carries a provider cursor for an explicit follow-on request. Source pages
+    exhausted is not proof of total historical/token coverage on the chain.
     """
     items: list[dict] = []
     query = dict(params or {})
     seen_cursors: set[str] = set()
-    for _ in range(limit):
+    pending = None
+    for page_no in range(limit):
         try:
             payload = await indexer_get(client, base, path, query)
-            if not isinstance(payload, dict) or not isinstance(payload.get("items"), list):
-                raise ValueError("Indexer response format changed")
-            items.extend(x for x in payload["items"] if isinstance(x, dict))
-            nxt = payload.get("next_page_params")
+            if not isinstance(payload, dict) or not isinstance(payload.get('items'), list):
+                raise ValueError('Indexer response format changed')
+            items.extend(x for x in payload['items'] if isinstance(x, dict))
+            nxt = payload.get('next_page_params')
             if not nxt:
-                return items, True
-            if not isinstance(nxt, dict):
-                raise ValueError("Unsupported indexer pagination format")
-            marker = repr(sorted(nxt.items()))
+                return IndexerPages(items, True, None, page_no + 1)
+            pending = validated_page_cursor(nxt)
+            marker = repr(sorted(pending.items()))
             if marker in seen_cursors:
-                return items, False
+                return IndexerPages(items, False, None, page_no + 1, 'CURSOR_LOOP')
             seen_cursors.add(marker)
-            query = {**(params or {}), **nxt}
-        except Exception:
+            query = {**(params or {}), **pending}
+        except Exception as exc:
             if not items:
                 raise
-            return items, False
-    return items, False
+            return IndexerPages(items, False, pending, page_no, 'PAGE_ERROR:' + type(exc).__name__)
+    return IndexerPages(items, False, pending, limit, 'PAGE_BUDGET')
 
 
 def parse_token(item: dict, chain: str, explorer: str) -> dict | None:
@@ -209,6 +275,7 @@ async def moralis_token_index(client: httpx.AsyncClient, wallet: str, key: str, 
     out: list[dict] = []
     complete = False
     seen_cursors = set()
+    repeated_cursor = False
     for _ in range(MAX_TOKEN_PAGES):
         try:
             response = await client.get("https://deep-index.moralis.io/api/v2.2/wallets/" + wallet + "/tokens", params=query, headers={"X-API-Key": api_key}, timeout=14)
@@ -218,7 +285,9 @@ async def moralis_token_index(client: httpx.AsyncClient, wallet: str, key: str, 
                 raise ValueError("Moralis token index format changed")
         except Exception:
             if out:
-                return out, False  # Partial rows are kept, never lost on later-page failure.
+                return IndexerPages(out, False,
+                                    {'cursor': query['cursor']} if query.get('cursor') else None,
+                                    len(seen_cursors) + 1, 'PAGE_ERROR')
             raise
         for item in payload["result"]:
             contract = item.get("token_address", "")
@@ -246,11 +315,156 @@ async def moralis_token_index(client: httpx.AsyncClient, wallet: str, key: str, 
             complete = True
             break
         if cursor in seen_cursors:
+            repeated_cursor = True
             break
         seen_cursors.add(cursor)
         query["cursor"] = cursor
-    return out, complete
+    return IndexerPages(out, complete,
+                        {'cursor': query['cursor']} if not complete and not repeated_cursor and query.get('cursor') else None,
+                        len(seen_cursors) + (1 if complete else 0),
+                        'CURSOR_LOOP' if repeated_cursor else ('PAGE_BUDGET' if not complete and query.get('cursor') else None))
 
+
+
+async def continue_asset_inventory(client: httpx.AsyncClient, wallet: str, chain: str,
+                                   source: str, cursor: dict) -> dict:
+    """Read ONE next indexer page. No wallet connection, RPC signing or USD pricing.
+
+    The original scan's pagination budget is not bypassed silently: users must
+    explicitly request the next page, and every response advertises coverage.
+    """
+    if not ADDRESS.fullmatch(wallet) or chain not in CHAINS:
+        raise ValueError('Invalid wallet or chain')
+    cursor = validated_page_cursor(cursor)
+    cfg = CHAINS[chain]
+    next_cursor = None
+    if source == 'alchemy':
+        if set(cursor) != {'pageKey'} or not isinstance(cursor['pageKey'], str):
+            raise ValueError('Alchemy continuation requires only pageKey')
+        result_page = await alchemy_token_index(
+            client, wallet, chain, cfg['explorer'], max_pages=1,
+            initial_page_key=cursor['pageKey'])
+        observations = result_page[0]
+        next_cursor = result_page.next_page_params
+        index_label = 'alchemy-token-api'
+    elif source == 'alchemy-nft':
+        if set(cursor) != {'pageKey'} or not isinstance(cursor['pageKey'], str):
+            raise ValueError('Alchemy NFT continuation requires only pageKey')
+        page = await alchemy_nft_index(client, wallet, chain, cfg['explorer'],
+                                       max_pages=1, initial_page_key=cursor['pageKey'])
+        return {'chain': chain, 'chain_id': cfg['id'], 'source': source,
+                'tokens': [], 'nft_assets': page[0],
+                'next_page_params': page.next_page_params,
+                'source_pages_exhausted': page[1],
+                'fetched_records': len(page[0]),
+                'balance_scope': 'NFT_INDEXER_ONLY_NOT_ONCHAIN_RECHECKED',
+                'global_completeness': 'NOT_ESTABLISHED', 'revoke_enabled': False}
+    elif source == 'blockscout-compatible':
+        if any(x.lower() in {'type','address','apikey','api_key','url','host','chain','offset','filter','page','limit'} for x in cursor):
+            raise ValueError('Cursor may not override scan parameters')
+        indexer_url = choose_inventory_indexer(chain, cfg)
+        if urlsplit(indexer_url).hostname == 'blockscout.routescan.io' and not os.getenv('BLOCKSCOUT_API_KEY'):
+            raise RuntimeError('Indexer API credential not configured')
+        payload = await indexer_get(client, indexer_url, '/addresses/' + wallet + '/tokens',
+                                    {'type':'ERC-20', **cursor})
+        if not isinstance(payload, dict) or not isinstance(payload.get('items'), list):
+            raise ValueError('Unexpected indexer response')
+        observations = [parse_token(item, chain, cfg['explorer']) for item in payload['items']]
+        next_cursor = payload.get('next_page_params')
+        index_label = 'blockscout-indexer'
+    elif source == 'blockscout-nft':
+        if any(x.lower() in {'type','address','apikey','api_key','url','host','chain','offset','filter','page','limit'} for x in cursor):
+            raise ValueError('Cursor may not override scan parameters')
+        indexer_url = choose_inventory_indexer(chain, cfg)
+        if urlsplit(indexer_url).hostname == 'blockscout.routescan.io' and not os.getenv('BLOCKSCOUT_API_KEY'):
+            raise RuntimeError('NFT indexer API credential not configured')
+        payload = await indexer_get(client, indexer_url, '/addresses/' + wallet + '/nft', cursor)
+        if not isinstance(payload, dict) or not isinstance(payload.get('items'), list):
+            raise ValueError('Unexpected NFT indexer response')
+        nft_rows = [parse_indexed_nft(item, cfg['explorer']) for item in payload['items']]
+        nfts = [row for row in nft_rows if row]
+        next_cursor = payload.get('next_page_params')
+        if next_cursor:
+            next_cursor = validated_page_cursor(next_cursor)
+            if next_cursor == cursor:
+                raise ValueError('NFT cursor did not advance')
+        return {'chain':chain, 'chain_id':cfg['id'], 'source':source,
+                'tokens':[], 'nft_assets':nfts, 'next_page_params':next_cursor,
+                'source_pages_exhausted':next_cursor is None,
+                'fetched_records':len(nfts),
+                'balance_scope':'NFT_INDEXER_ONLY_NOT_ONCHAIN_RECHECKED',
+                'global_completeness':'NOT_ESTABLISHED','revoke_enabled':False}
+    elif source == 'moralis':
+        if set(cursor) != {'cursor'} or not isinstance(cursor['cursor'], str):
+            raise ValueError('Moralis accepts only an opaque cursor field')
+        key = os.getenv('MORALIS_API_KEY')
+        if not key:
+            raise RuntimeError('Moralis indexer not configured')
+        resp = await client.get('https://deep-index.moralis.io/api/v2.2/wallets/' + wallet + '/tokens',
+                  params={'chain': hex(cfg['id']), 'limit':100, 'cursor':cursor['cursor']},
+                  headers={'X-API-Key':key}, timeout=14)
+        resp.raise_for_status()
+        payload = resp.json()
+        if not isinstance(payload, dict) or not isinstance(payload.get('result'), list):
+            raise ValueError('Unexpected Moralis response')
+        observations = [parse_moralis_observation(item, cfg['explorer']) for item in payload['result']]
+        next_cursor = {'cursor': payload['cursor']} if payload.get('cursor') else None
+        index_label = 'moralis-indexer'
+    else:
+        raise ValueError('Unknown inventory source')
+    if next_cursor:
+        next_cursor = validated_page_cursor(next_cursor)
+        if next_cursor == cursor:
+            raise ValueError('Indexer pagination cursor did not advance')
+    assets = [discovered_observation(x, chain, index_label) for x in observations if x]
+    return {'chain': chain, 'chain_id': cfg['id'], 'source': source,
+            'tokens': assets, 'nft_assets':[], 'next_page_params': next_cursor,
+            'source_pages_exhausted': next_cursor is None,
+            'fetched_records': len(assets),
+            'balance_scope': 'INDEXER_OBSERVATION_UNVERIFIED_NO_USD',
+            'global_completeness': 'NOT_ESTABLISHED', 'revoke_enabled': False}
+
+
+def parse_indexed_nft(item: dict, explorer: str) -> dict | None:
+    if not isinstance(item,dict):
+        return None
+    meta=item.get('token') or {}
+    if not isinstance(meta,dict):
+        return None
+    contract=hash_of(meta.get('address_hash') or meta.get('address') or '')
+    standard=str(meta.get('type') or '').upper()
+    instance=item.get('token_instance')
+    token_id=str(item.get('id') or item.get('token_id') or (instance.get('id') if isinstance(instance,dict) else '') or '')
+    if not ADDRESS.fullmatch(contract) or standard not in ('ERC-721','ERC-1155') or not token_id.isdigit() or len(token_id)>80:
+        return None
+    raw=str(item.get('value') or '1')
+    if not raw.isdigit() or len(raw)>78 or int(raw)==0:
+        return None
+    return {'contract':contract.lower(), 'standard':standard, 'token_id':token_id,
+            'symbol':str(meta.get('symbol') or 'NFT')[:24],
+            'name':str(meta.get('name') or 'Unknown NFT')[:70],
+            'balance':raw,'source':'blockscout-nft-indexer',
+            'verification_status':'INDEXER_REPORTED_NOT_ONCHAIN_RECHECKED',
+            'usd_value':None,'explorer_url':explorer+'/token/'+contract}
+
+
+def parse_moralis_observation(item: dict, explorer: str) -> dict | None:
+    contract = item.get('token_address', '')
+    if not ADDRESS.fullmatch(contract):
+        return None
+    try:
+        raw = val_to_int(item.get('balance', 0))
+        if raw <= 0:
+            return None
+        dec = int(item['decimals']) if item.get('decimals') not in (None,'') else None
+        if dec is not None and not 0 <= dec <= 36:
+            dec = None
+        return {'contract': contract, 'symbol': str(item.get('symbol') or 'UNKNOWN')[:24],
+                'name': str(item.get('name') or 'Token')[:70], 'raw_balance': str(raw),
+                'decimals': dec, 'balance': exact_balance(raw, dec) if dec is not None else None,
+                'possible_spam': bool(item.get('possible_spam')), 'explorer_url': explorer + '/token/' + contract}
+    except (ValueError, TypeError, InvalidOperation):
+        return None
 
 def candidate_from_tx(tx: dict, owner: str) -> dict | None:
     if hash_of(tx.get("from")).lower() != owner.lower():
@@ -451,9 +665,139 @@ async def scan_permit2(client: httpx.AsyncClient, rpc_url: str, block: int, wall
     return result, {"status": "partial" if errors else "bounded", "from_block": start, "to_block": block, "pairs_discovered": len(candidates), "checked": min(len(candidates), 35), "message": "Older events and offchain unsubmitted signatures are not enumerable from an address", "errors": errors[:2]}
 
 
+async def inventory_when_rpc_unavailable(client: httpx.AsyncClient, key: str, cfg: dict,
+                                         wallet: str, indexer_url: str, result: dict) -> dict:
+    """P0: Preserve explorer-reported assets even if the chain RPC is down.
+
+    This is NOT a successful blockchain balance verification. Do not use the
+    indexer quote, infer zero holdings, inspect permissions, or issue a SAFE verdict.
+    A wrong-chain RPC response is handled separately and is NOT trusted.
+    """
+    cover = result['coverage']
+    sources: list[dict] = []
+    tokens: list[dict] = []
+    nfts: list[dict] = []
+    async def blockscout_tokens():
+        pages, balances = await asyncio.gather(
+            indexer_pages(client, indexer_url, '/addresses/' + wallet + '/tokens',
+                          MAX_TOKEN_PAGES, {'type':'ERC-20'}),
+            indexer_get(client, indexer_url, '/addresses/' + wallet + '/token-balances'),
+            return_exceptions=True)
+        rows = []
+        if not isinstance(pages, Exception):
+            rows.extend(pages[0])
+        if isinstance(balances, list):
+            rows.extend(v for v in balances if isinstance(v, dict))
+        if isinstance(pages, Exception) and not isinstance(balances, list):
+            raise RuntimeError('No usable token inventory endpoint')
+        parsed = [parse_token(row, key, cfg['explorer']) for row in rows]
+        complete = (not isinstance(pages, Exception) and pages[1] and isinstance(balances, list))
+        sources.append({'name':'blockscout-compatible',
+                        'state':'exhausted' if complete else 'partial',
+                        'observations':len(rows),
+                        'pages_fetched':getattr(pages, 'pages_fetched', 0),
+                        'next_page_params':getattr(pages, 'next_page_params', None),
+                        'truncated_reason':getattr(pages, 'truncated_reason', None),
+                        'global_completeness':False})
+        return [row for row in parsed if row]
+    async def blockscout_nfts():
+        pages = await indexer_pages(client, indexer_url,
+                                    '/addresses/' + wallet + '/nft', MAX_TOKEN_PAGES)
+        result_nfts = [parse_indexed_nft(row, cfg['explorer']) for row in pages[0]]
+        sources.append({'name':'blockscout-nft', 'kind':'nft',
+                        'state':'exhausted' if pages[1] else 'partial',
+                        'observations':len(pages[0]),
+                        'pages_fetched':getattr(pages,'pages_fetched', 0),
+                        'next_page_params':getattr(pages,'next_page_params', None),
+                        'global_completeness':False})
+        return [row for row in result_nfts if row]
+    tasks = []
+    labels = []
+    if indexer_url:
+        tasks.extend([blockscout_tokens(), blockscout_nfts()])
+        labels.extend(['blockscout-compatible', 'blockscout-nft'])
+    else:
+        for label in ('blockscout-compatible','blockscout-nft'):
+            sources.append({'name':label, 'state':'unavailable',
+                            'reason':'INDEXER_NOT_CONFIGURED'})
+    if os.getenv('MORALIS_API_KEY'):
+        tasks.append(moralis_token_index(client, wallet, key, cfg['explorer']))
+        labels.append('moralis')
+    else:
+        sources.append({'name':'moralis','state':'not_configured'})
+    if alchemy_enabled(key):
+        tasks.append(alchemy_token_index(client, wallet, key, cfg['explorer'],
+                                         max_pages=MAX_TOKEN_PAGES))
+        labels.append('alchemy')
+    else:
+        sources.append({'name':'alchemy','state':'not_configured'})
+    if alchemy_nft_enabled(key):
+        tasks.append(alchemy_nft_index(client, wallet, key, cfg['explorer'], max_pages=2))
+        labels.append('alchemy-nft')
+    else:
+        sources.append({'name':'alchemy-nft', 'kind':'nft', 'state':'not_configured'})
+    loaded = await asyncio.gather(*tasks,return_exceptions=True)
+    moralis_tokens = []
+    alchemy_tokens = []
+    for label, output in zip(labels, loaded):
+        if isinstance(output, Exception):
+            sources.append({'name':label, 'state':'unavailable',
+                            'reason':type(output).__name__})
+        elif label == 'blockscout-compatible':
+            tokens.extend(output)
+        elif label == 'blockscout-nft':
+            nfts.extend(output)
+        elif label == 'moralis':
+            moralis_tokens.extend(output[0])
+            sources.append({'name':'moralis', 'state':'exhausted' if output[1] else 'partial',
+                            'observations':len(output[0]),
+                            'pages_fetched':getattr(output,'pages_fetched',None),
+                            'next_page_params':getattr(output,'next_page_params',None),
+                            'truncated_reason':getattr(output,'truncated_reason',None),
+                            'global_completeness':False})
+        elif label == 'alchemy-nft':
+            nfts.extend(output[0])
+            sources.append({'name':'alchemy-nft', 'kind':'nft',
+                            'state':'exhausted' if output[1] else 'partial',
+                            'observations':len(output[0]),
+                            'pages_fetched':getattr(output,'pages_fetched',None),
+                            'next_page_params':getattr(output,'next_page_params',None),
+                            'truncated_reason':getattr(output,'truncated_reason',None),
+                            'global_completeness':False})
+        elif label == 'alchemy':
+            alchemy_tokens.extend(output[0])
+            sources.append({'name':'alchemy', 'state':'exhausted' if output[1] else 'partial',
+                            'observations':len(output[0]),
+                            'pages_fetched':getattr(output,'pages_fetched',None),
+                            'next_page_params':getattr(output,'next_page_params',None),
+                            'truncated_reason':getattr(output,'truncated_reason',None),
+                            'global_completeness':False})
+    merged, stats = union_token_candidates(tokens, moralis_tokens, alchemy_tokens)
+    # Preserve observed quantities, but never inherit provider USD values.
+    result['tokens'] = [discovered_observation(t,key,','.join(t.get('discovered_by') or ['indexer']))
+                        for t in merged]
+    unique_nfts = {}
+    for nft in nfts:
+        unique_nfts[(nft['contract'].lower(),nft['standard'],nft['token_id'])] = nft
+    result['nft_assets'] = list(unique_nfts.values())
+    cover.update(inventory_sources=sources, provider_merge=stats,
+                 inventory_status=inventory_status(sources),
+                 inventory_claim='INDEXER_ONLY_RPC_UNAVAILABLE_NOT_GLOBAL_COMPLETE',
+                 token_index='indexer_only_no_rpc_verification',
+                 nft_index='indexer_only_no_rpc_verification',
+                 approvals_completeness='NOT_CHECKED_RPC_UNAVAILABLE',
+                 transactions='NOT_CHECKED_RPC_UNAVAILABLE',
+                 usd_prices='NOT_CHECKED_RPC_UNAVAILABLE',
+                 asset_valuation={'scope':'NO_VERIFIED_BALANCES',
+                                  'trusted_usd_total':None,'verified_positive_balances':0},
+                 token_contracts_returned=len(result['tokens']))
+    result['quality'] = evaluate_coverage(result)
+    return result
+
+
 async def scan_chain(client: httpx.AsyncClient, key: str, cfg: dict, wallet: str) -> dict:
-    rpc_url = os.getenv("RPC_" + key.upper(), cfg["rpc"])
-    indexer_url = os.getenv("INDEXER_" + key.upper(), cfg["indexer"])
+    rpc_url = alchemy_rpc_url(key, os.getenv("RPC_" + key.upper(), cfg["rpc"]))
+    indexer_url = choose_inventory_indexer(key, cfg)
     # Routescan Blockscout-compatible v2 requires a paid key. Avoid a predictable 401.
     indexer_auth_missing = (key == "bsc" and urlsplit(indexer_url).hostname == "blockscout.routescan.io"
                             and not os.getenv("BLOCKSCOUT_API_KEY"))
@@ -477,17 +821,38 @@ async def scan_chain(client: httpx.AsyncClient, key: str, cfg: dict, wallet: str
     except Exception as exc:
         result["error"] = short_error(exc)
         result["coverage"]["rpc"] = "unavailable: " + result["error"]
-        result["quality"] = evaluate_coverage(result)
-        return result
+        if isinstance(exc, ValueError) and 'RPC chain ID mismatch' in str(exc):
+            result['coverage']['inventory_status'] = 'CHAIN_ID_MISMATCH_STOPPED'
+            result['quality'] = evaluate_coverage(result)
+            return result
+        return await inventory_when_rpc_unavailable(client, key, cfg, wallet,
+                                                    indexer_url, result)
     result["coverage"]["rpc"] = "live_head_checked"
     try:
-        code = await rpc(client, rpc_url, "eth_getCode", [wallet, "latest"])
+        # One block per network for account code, holdings and proxy-slot evidence.
+        code = await rpc(client, rpc_url, "eth_getCode", [wallet, hex(block)])
+        result["subject_intelligence"] = classify_code(code, block)
+        # Inspect EIP-1967 well-known storage hints ONLY if an actual contract code is present.
+        # These hints never authenticate an issuer or prove ownership/upgrade authority.
+        if result["subject_intelligence"]["state"] == "CONTRACT_CODE_PRESENT":
+            hints=[]
+            for slot_name, slot in (("implementation", EIP1967_IMPLEMENTATION), ("admin", EIP1967_ADMIN)):
+                try:
+                    observed=await rpc(client,rpc_url,"eth_getStorageAt",[wallet,slot,hex(block)])
+                    hints.append(decode_eip1967_storage(observed,slot_name,block))
+                except Exception as exc:
+                    hints.append({'slot':slot_name,'state':'UNAVAILABLE','evidence_status':'UNAVAILABLE',
+                                  'method':'eth_getStorageAt', 'block_number':block,
+                                  'reason':type(exc).__name__})
+            result["subject_intelligence"]["proxy_storage_hints"] = hints
         if isinstance(code, str) and code.lower().startswith("0xef0100") and len(code) == 48:
             result["delegation"] = classify_delegation({"status": "eip7702_delegated", "delegate": "0x" + code[8:48], "meaning": "An EIP-7702 delegation designation exists on this chain."}, key)
         else:
             result["delegation"] = {"status": "none_detected" if code in ("0x", "0x0", "0x00") else "contract_or_custom_code"}
     except Exception as exc:
         result["delegation"] = {"status": "unverified", "error": short_error(exc)}
+        result["subject_intelligence"] = {'state':'UNAVAILABLE','evidence_status':'UNAVAILABLE',
+             'block_number':block,'method':'eth_getCode','error_type':type(exc).__name__}
 
     result["coverage"]["inventory_sources"] = []
     tok_items = []
@@ -522,8 +887,14 @@ async def scan_chain(client: httpx.AsyncClient, key: str, cfg: dict, wallet: str
             "name": "blockscout-compatible", "state": "exhausted" if pages_complete else "partial",
             "observations": len(items), "max_pages": MAX_TOKEN_PAGES,
             "token_balances_endpoint": isinstance(balances, list),
+            "next_page_params": getattr(pages, 'next_page_params', None),
+            "pages_fetched": getattr(pages, 'pages_fetched', None),
+            "truncated_reason": getattr(pages, 'truncated_reason', None),
             "global_completeness": False})
-        return items, pages_complete
+        return IndexerPages(items, pages_complete,
+                            getattr(pages, 'next_page_params', None),
+                            getattr(pages, 'pages_fetched', 0),
+                            getattr(pages, 'truncated_reason', None))
     async def load_nfts():
         if not indexer_url:
             raise RuntimeError("NFT indexer not configured")
@@ -544,8 +915,19 @@ async def scan_chain(client: httpx.AsyncClient, key: str, cfg: dict, wallet: str
     token_err, tx_err = None, None
     if isinstance(loaded[3], Exception):
         result["coverage"]["nft_index"] = "unavailable: " + short_error(loaded[3])
+        result["coverage"]["inventory_sources"].append({
+            'name':'blockscout-nft', 'kind':'nft', 'state':'unavailable',
+            'reason':short_error(loaded[3])})
     else:
         nft_rows, nft_complete = loaded[3]
+        result["coverage"]["inventory_sources"].append({
+            'name':'blockscout-nft', 'kind':'nft',
+            'state':'exhausted' if nft_complete else 'partial',
+            'observations':len(nft_rows),
+            'pages_fetched':getattr(loaded[3], 'pages_fetched', None),
+            'next_page_params':getattr(loaded[3], 'next_page_params', None),
+            'truncated_reason':getattr(loaded[3], 'truncated_reason', None),
+            'global_completeness':False})
         nfts=[]
         nft_seen=set()
         for item in nft_rows:
@@ -577,6 +959,33 @@ async def scan_chain(client: httpx.AsyncClient, key: str, cfg: dict, wallet: str
         result['nft_assets']=nfts
         result["coverage"]["nft_index"] = ('indexer_pages_complete' if nft_complete else
                                              f'partial_first_{MAX_TOKEN_PAGES}_pages')
+    # Alchemy NFT is an optional independent source. Inventory remains partial
+    # unless this source has actually been queried successfully.
+    if alchemy_nft_enabled(key):
+        try:
+            nft_result = await alchemy_nft_index(client, wallet, key, cfg['explorer'], max_pages=2)
+            known = {(n['contract'].lower(), n['standard'], n['token_id'])
+                     for n in result['nft_assets']}
+            for nft in nft_result[0]:
+                identity = (nft['contract'].lower(), nft['standard'], nft['token_id'])
+                if identity not in known:
+                    result['nft_assets'].append(nft)
+                    known.add(identity)
+            result['coverage']['inventory_sources'].append({
+                'name':'alchemy-nft', 'kind':'nft',
+                'state':'exhausted' if nft_result[1] else 'partial',
+                'observations':len(nft_result[0]),
+                'pages_fetched':nft_result.pages_fetched,
+                'next_page_params':nft_result.next_page_params,
+                'truncated_reason':nft_result.truncated_reason,
+                'global_completeness':False})
+        except Exception as exc:
+            result['coverage']['inventory_sources'].append({
+                'name':'alchemy-nft', 'kind':'nft', 'state':'unavailable',
+                'reason':short_error(exc)})
+    else:
+        result['coverage']['inventory_sources'].append({
+            'name':'alchemy-nft', 'kind':'nft', 'state':'not_configured'})
     if isinstance(loaded[0], Exception):
         token_err = short_error(loaded[0])
         result["coverage"]["inventory_sources"].append({"name": "blockscout-compatible", "state": "unavailable", "reason": token_err})
@@ -606,11 +1015,16 @@ async def scan_chain(client: httpx.AsyncClient, key: str, cfg: dict, wallet: str
     moralis_items = []
     if os.getenv("MORALIS_API_KEY"):
         try:
-            moralis_items, moralis_complete = await moralis_token_index(client, wallet, key, cfg["explorer"])
+            moralis_result = await moralis_token_index(client, wallet, key, cfg["explorer"])
+            moralis_items, moralis_complete = moralis_result
             result["coverage"]["moralis_token_index"] = "complete_pages" if moralis_complete else f"partial_first_{MAX_TOKEN_PAGES}_pages"
             result["coverage"]["inventory_sources"].append({
                 "name": "moralis", "state": "exhausted" if moralis_complete else "partial",
-                "observations": len(moralis_items), "max_pages": MAX_TOKEN_PAGES, "global_completeness": False})
+                "observations": len(moralis_items), "max_pages": MAX_TOKEN_PAGES,
+                "next_page_params": getattr(moralis_result, 'next_page_params', None),
+                "pages_fetched": getattr(moralis_result, 'pages_fetched', None),
+                "truncated_reason": getattr(moralis_result, 'truncated_reason', None),
+                "global_completeness": False})
         except Exception as exc:
             reason = short_error(exc)
             result["coverage"]["moralis_token_index"] = "unavailable: " + reason
@@ -618,7 +1032,31 @@ async def scan_chain(client: httpx.AsyncClient, key: str, cfg: dict, wallet: str
     else:
         result["coverage"]["moralis_token_index"] = "not_configured"
         result["coverage"]["inventory_sources"].append({"name": "moralis", "state": "not_configured"})
-    tokens, merge_stats = union_token_candidates(tokens, moralis_items)
+    alchemy_items = []
+    if alchemy_enabled(key):
+        try:
+            alchemy_result = await alchemy_token_index(
+                client, wallet, key, cfg['explorer'], max_pages=MAX_TOKEN_PAGES)
+            alchemy_items, alchemy_complete = alchemy_result
+            result['coverage']['alchemy_token_index'] = (
+                'source_pages_exhausted_not_global' if alchemy_complete else 'partial')
+            result['coverage']['inventory_sources'].append({
+                'name':'alchemy', 'state':'exhausted' if alchemy_complete else 'partial',
+                'observations':len(alchemy_items),
+                'pages_fetched':getattr(alchemy_result, 'pages_fetched', None),
+                'next_page_params':getattr(alchemy_result, 'next_page_params', None),
+                'truncated_reason':getattr(alchemy_result, 'truncated_reason', None),
+                'global_completeness':False})
+        except Exception as exc:
+            reason = short_error(exc)
+            result['coverage']['alchemy_token_index'] = 'unavailable: ' + reason
+            result['coverage']['inventory_sources'].append({
+                'name':'alchemy', 'state':'unavailable', 'reason':reason})
+    else:
+        result['coverage']['alchemy_token_index'] = 'not_configured'
+        result['coverage']['inventory_sources'].append({
+            'name':'alchemy', 'state':'not_configured'})
+    tokens, merge_stats = union_token_candidates(tokens, moralis_items, alchemy_items)
     result["coverage"]["provider_merge"] = merge_stats
     result["coverage"]["inventory_status"] = inventory_status(result["coverage"]["inventory_sources"])
     result["coverage"]["inventory_claim"] = "SOURCE_BOUNDED; NEVER GLOBAL_COMPLETE"
@@ -628,6 +1066,10 @@ async def scan_chain(client: httpx.AsyncClient, key: str, cfg: dict, wallet: str
     verified_tokens, asset_coverage = await reconcile_assets(
         client, rpc, rpc_url, wallet, key, block, tokens, KNOWN_TOKENS[key], cfg["explorer"])
     result["tokens"] = [classify_token(t, key) for t in verified_tokens]
+    # Contract metadata, DEX indicative quotes and provider risk signals are
+    # independent evidence axes; never turn these into trusted portfolio USD.
+    result["tokens"], evidence_stats = await enrich_tokens(client, key, result["tokens"])
+    result["coverage"]["token_evidence"] = evidence_stats
     result["coverage"]["asset_valuation"] = asset_coverage
     result["coverage"]["token_contracts_returned"] = len(result["tokens"])
     result["coverage"]["token_index_discovery_limit"] = (
@@ -646,12 +1088,58 @@ async def scan_chain(client: httpx.AsyncClient, key: str, cfg: dict, wallet: str
         candidates.append({"kind": "erc20", "contract": contract, "spender": PERMIT2,
                            "tx_hash": None, "discovery": "known_token_to_canonical_permit2_direct_probe"})
     erc20_contracts = list({t["contract"].lower(): t["contract"] for t in result["tokens"]}.values())[:MAX_LOG_TOKEN_CONTRACTS]
-    nft_contracts = []
+    nft_contracts = list(dict.fromkeys(n['contract'].lower() for n in result['nft_assets']))[:MAX_LOG_TOKEN_CONTRACTS]
+    # Bounded NFT ownership verification at the same snapshot block as ERC-20.
+    # Never promote an indexer report to VERIFIED without ownerOf/balanceOf.
+    nft_budget = min(12, len(result['nft_assets']))
+    nft_semaphore = asyncio.Semaphore(4)
+    async def check_nft(nft):
+        async with nft_semaphore:
+            try:
+                contract = nft['contract']
+                nft_id = int(nft['token_id'])
+                if not ADDRESS.fullmatch(contract) or nft_id < 0 or nft_id >= 1 << 256:
+                    raise ValueError('invalid NFT contract/token id')
+                if nft['standard'] == 'ERC-721':
+                    payload = '0x6352211e' + format(nft_id, '064x')
+                elif nft['standard'] == 'ERC-1155':
+                    payload = ('0x00fdd58e' + wallet[2:].lower().zfill(64)
+                               + format(nft_id, '064x'))
+                else:
+                    raise ValueError('unsupported NFT standard')
+                raw = await rpc(client, rpc_url, 'eth_call',
+                                [{'to':contract, 'data':payload}, hex(block)])
+                if not isinstance(raw, str) or not re.fullmatch(r'0x[0-9a-fA-F]{1,64}', raw):
+                    raise ValueError('invalid NFT ownership RPC result')
+                quantity = int(raw, 16)
+                if nft['standard'] == 'ERC-721':
+                    matches = (quantity & ((1 << 160) - 1)) == int(wallet, 16)
+                    if quantity >> 160:
+                        raise ValueError('invalid ownerOf return')
+                    quantity = 1 if matches else 0
+                nft['balance'] = str(quantity)
+                nft['ownership_verification_block'] = block
+                nft['verification_status'] = ('ONCHAIN_HOLDING_VERIFIED_AT_BLOCK' if quantity > 0
+                                              else 'ONCHAIN_NOT_HELD_AT_BLOCK')
+                return 'verified' if quantity > 0 else 'disputed'
+            except Exception:
+                nft['rpc_verification'] = 'unavailable'
+                return 'unverified'
+    nft_checked = await asyncio.gather(*(check_nft(nft) for nft in result['nft_assets'][:nft_budget]))
+    result['coverage']['nft_rpc_verification'] = {
+        'indexer_records':len(result['nft_assets']),
+        'checked':nft_budget, 'verified_holding':nft_checked.count('verified'),
+        'disputed_not_held':nft_checked.count('disputed'),
+        'unverified':nft_checked.count('unverified') + max(0,len(result['nft_assets'])-nft_budget),
+        'not_checked_due_to_budget':max(0,len(result['nft_assets'])-nft_budget),
+        'scope':'BOUNDED_INDEXER_CANDIDATES_AT_SNAPSHOT; NOT_GLOBAL_NFT_COMPLETE',
+    }
     # NFTs held are discoverable from indexer, but a zero-NFT collection can still have a live approval.
     if token_err is None:
         try:
             nft_rows, _ = await indexer_pages(client, indexer_url, "/addresses/" + wallet + "/tokens", 1, {"type": "ERC-721,ERC-1155"})
-            nft_contracts = list({h.lower(): h for row in nft_rows if ADDRESS.fullmatch(h := hash_of((row.get("token") or {}).get("address_hash")))}.values())[:MAX_LOG_TOKEN_CONTRACTS]
+            discovered = [h.lower() for row in nft_rows if ADDRESS.fullmatch(h := hash_of((row.get('token') or {}).get('address_hash')))]
+            nft_contracts = list(dict.fromkeys(nft_contracts + discovered))[:MAX_LOG_TOKEN_CONTRACTS]
         except Exception:
             pass
     (logs1, info1), (logs2, info2), (permit_results, permit_coverage) = await asyncio.gather(
@@ -675,7 +1163,7 @@ async def scan_chain(client: httpx.AsyncClient, key: str, cfg: dict, wallet: str
     approval_candidates = list(found.values())[:50]
     approvals = await asyncio.gather(*(check_candidate(client, rpc_url, wallet, v, meta, cfg["explorer"], probe_errors)
                                        for v in approval_candidates))
-    result["approvals"] = [a for a in approvals if a] + permit_results
+    result["approvals"] = [annotate_permission(a) for a in ([a for a in approvals if a] + permit_results)]
     result["coverage"]["allowances_checked"] = len(approvals) - len(probe_errors)
     result["coverage"]["allowance_candidates_found"] = len(found)
     result["coverage"]["allowance_candidates_unchecked_due_to_cap"] = max(0, len(found) - len(approval_candidates))
@@ -704,7 +1192,7 @@ async def scan(request: ScanRequest):
         raise HTTPException(422, "Invalid EVM address")
     chosen = request.chains if request.chains is not None else list(CHAINS)
     if not chosen or len(set(chosen)) != len(chosen) or any(key not in CHAINS for key in chosen):
-        raise HTTPException(422, "Choose 1-4 distinct supported chains")
+        raise HTTPException(422, "Choose 1-5 distinct supported chains")
     async with SCAN_SLOTS:
         async with httpx.AsyncClient(headers={"User-Agent": "Guardian360/1.1.2; read-only wallet audit"}, follow_redirects=False, limits=httpx.Limits(max_connections=25)) as client:
             chains = await asyncio.gather(*(scan_chain(client, key, CHAINS[key], address) for key in chosen))
@@ -718,8 +1206,10 @@ async def scan(request: ScanRequest):
         partial = forensic['priced_usd_by_chain'][chain['chain']]
         chain['priced_usd_partial'] = partial['usd_priced_partial']
         chain['priced_assets_count'] = partial['priced_entries']
-    payload = {"address": address, "timestamp": int(time.time()), "version": "2.6.0-public-readonly", "chains": chains, "requested_chains": chosen, "summary": {"usd_known_sum": forensic["recognized_usd_partial"], "priced_usd_by_chain": forensic["priced_usd_by_chain"], "valuation_scope": "only_requested_scanned_chains; partial; independent_block_and_price_timestamps", "usd_unverified_excluded": forensic["excluded_unverified_usd_quotes"], "token_review_count": forensic["token_review_count"], "all_approvals_status": "UNKNOWN_INCOMPLETE", "usd_completeness": "partial_or_unknown", "active_approvals_discovered": approvals, "unlimited_approvals_discovered": unlimited, "sweeper_pattern_chains": flagged, "eip7702_delegation_chains": delegated, "rpc_unavailable_chains": unavailable, "risk_level": "investigate" if flagged else ("review_permissions" if unlimited else ("review_token_integrity" if forensic["token_review_count"] else "not_assessed")), "never_a_safety_clearance": True, "security_clearance": False, "audit_quality": "INCOMPLETE"}, "coverage": {"erc20_balances": "bounded_indexer_candidates_plus_curated_rpc_probes_at_block; not guaranteed complete", "approvals": "recent_wallet_transactions_and_bounded_events_only; older or unindexed approvals can be missed", "nft_operator": "recent_transaction_and_bounded_event_candidates; NFT holdings not comprehensive", "permit2": "partial recent onchain spender event discovery; older approvals and unsubmitted signatures may be missed", "sweeper": "heuristic on recent native-value top-level transactions only; cannot establish compromised key", "device_spyware": "not_detectable_from_wallet_address", "usd": "onchain-balance-verified + fresh contract-address quote when available; still partial and not guaranteed liquid"}, "disclaimer": "This is an incomplete read-only security screen. No warnings found DOES NOT mean safe. No keys, wallet connection or transactions requested."}
+    payload = {"address": address, "timestamp": int(time.time()), "version": "2.6.1-public-readonly", "chains": chains, "requested_chains": chosen, "summary": {"usd_known_sum": forensic["recognized_usd_partial"], "priced_usd_by_chain": forensic["priced_usd_by_chain"], "valuation_scope": "only_requested_scanned_chains; partial; independent_block_and_price_timestamps", "usd_unverified_excluded": forensic["excluded_unverified_usd_quotes"], "token_review_count": forensic["token_review_count"], "all_approvals_status": "UNKNOWN_INCOMPLETE", "usd_completeness": "partial_or_unknown", "active_approvals_discovered": approvals, "unlimited_approvals_discovered": unlimited, "sweeper_pattern_chains": flagged, "eip7702_delegation_chains": delegated, "rpc_unavailable_chains": unavailable, "risk_level": "investigate" if flagged else ("review_permissions" if unlimited else ("review_token_integrity" if forensic["token_review_count"] else "not_assessed")), "never_a_safety_clearance": True, "security_clearance": False, "audit_quality": "INCOMPLETE"}, "coverage": {"erc20_balances": "bounded_indexer_candidates_plus_curated_rpc_probes_at_block; not guaranteed complete", "approvals": "recent_wallet_transactions_and_bounded_events_only; older or unindexed approvals can be missed", "nft_operator": "recent_transaction_and_bounded_event_candidates; NFT holdings not comprehensive", "permit2": "partial recent onchain spender event discovery; older approvals and unsubmitted signatures may be missed", "sweeper": "heuristic on recent native-value top-level transactions only; cannot establish compromised key", "device_spyware": "not_detectable_from_wallet_address", "usd": "onchain-balance-verified + fresh contract-address quote when available; still partial and not guaranteed liquid"}, "disclaimer": "This is an incomplete read-only security screen. No warnings found DOES NOT mean safe. No keys, wallet connection or transactions requested."}
     payload["asset_register"] = asset_register(chains)
+    payload["intelligence_v3"] = project_v3(payload)
+    payload["intelligence_v31"] = build_assessment(payload)
     record_aggregate_scan()
     return payload
 

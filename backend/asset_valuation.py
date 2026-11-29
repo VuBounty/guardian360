@@ -103,7 +103,8 @@ async def coingecko_token_quotes(client, chain: str, contracts: list[str]) -> di
     unauthenticated/demo rate limits may cause no quote, which fails closed.
     """
     networks = {'bsc': 'binance-smart-chain', 'ethereum': 'ethereum',
-                'base': 'base', 'arbitrum': 'arbitrum-one'}
+                'base': 'base', 'arbitrum': 'arbitrum-one',
+                'avalanche': 'avalanche'}
     network = networks.get(chain)
     vetted = sorted({c.lower() for c in contracts if ADDRESS.fullmatch(c)})[:30]
     if not network or not vetted:
@@ -142,6 +143,7 @@ NATIVE_COINS = {
     'ethereum': 'coingecko:ethereum',
     'base': 'coingecko:ethereum',
     'arbitrum': 'coingecko:ethereum',
+    'avalanche': 'coingecko:avalanche-2',
 }
 
 async def native_usd_quote(client, chain: str) -> tuple[dict | None, str]:

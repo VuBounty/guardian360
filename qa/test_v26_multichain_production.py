@@ -43,8 +43,8 @@ def test_four_chain_keys_and_review_spam_nft_no_fake_usd():
                        'nft_assets':[{'standard':'ERC-721','contract':NFT,'token_id':'7','symbol':'NFT','balance':'1'}],
                        'coverage':{'inventory_sources':[{'name':'blockscout','state':'partial'}]}})
     out=asset_register(chains)
-    assert out['discovered_assets']==12
-    assert len({a['id'] for a in out['assets']})==12
+    assert out['discovered_assets']==15
+    assert len({a['id'] for a in out['assets']})==15
     assert all(a['value_usd'] is None for a in out['assets'])
     assert all(c['source_status']=='PARTIAL_SOURCE_COVERAGE' for c in out['chains'])
     assert out['revoke_enabled'] is False
