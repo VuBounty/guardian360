@@ -2,7 +2,7 @@
 window.GUARDIAN_API_URL = 'https://guardian360-vubounty-readonly.onrender.com';
 window.GUARDIAN_PUBLIC_PREVIEW = false;
 window.GUARDIAN_REQUIRED_API_VERSION = '2.6.1-public-readonly';
-window.GUARDIAN_REQUIRED_RELEASE_ID = 'V3_LOCAL_HOLD_NEEDS_LIVE_RELEASE_PIN';
+window.GUARDIAN_REQUIRED_RELEASE_ID = 'V31_PUBLIC_BETA_314b43e';
 window.GUARDIAN_ENABLE_REVOKE_TRANSACTIONS = false;
 /* Public telemetry is disabled until consent and data retention are reviewed. */
 document.addEventListener('DOMContentLoaded', () => {

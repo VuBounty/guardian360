@@ -176,7 +176,8 @@ def test_ui_alchemy_next_page_clickable_and_no_price_trust():
     assert "usd_value:null,trusted_usd_eligible:false" in script
     assert "status:nftStatus" in script
     assert "disputed?'0 — disputed indexer report'" in script
-    assert 'V3_LOCAL_HOLD_NEEDS_LIVE_RELEASE_PIN' in (ROOT/'docs/config.js').read_text()
+    assert "window.GUARDIAN_REQUIRED_RELEASE_ID = 'V31_PUBLIC_BETA_314b43e';" in (ROOT/'docs/config.js').read_text()
+    assert (ROOT/'backend/release_id.txt').read_text().strip() == 'V31_PUBLIC_BETA_314b43e'
 
 
 def test_public_nft_is_not_auto_valued():

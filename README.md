@@ -1,44 +1,33 @@
-# GUARDIAN 360 — V2.4.2 English Final Local Beta
+# GUARDIAN 360 V3.1 — Public Read-Only Beta
 
-**Blacksite / Retro DOS Security Terminal** by @SpaceAIFinance. The full UI is now English by default (`lang=en`), with browser-native translation available. **CSS layout and technical font remain unchanged.**
+**No Wallet Connection. Just an Address.** Five EVM mainnets: Ethereum, BNB Smart Chain,
+Base, Arbitrum One and Avalanche C-Chain. Public scanning is read-only: never provide
+private keys, seed phrases, approvals or signatures.
 
-> **LOCAL BETA / NOT AUDITED. No successful live MetaMask revoke has been independently verified. Transaction submission is deliberately DISABLED (`GUARDIAN_ENABLE_REVOKE_TRANSACTIONS=false`).**
+- **Public application URL (verify release gates before sharing):** https://vubounty.github.io/guardian360/
+- **Open-source repository:** https://github.com/VuBounty/guardian360
+- **Public API health:** https://guardian360-vubounty-readonly.onrender.com/api/health
+- **Frozen V3.1 RC source commit:** `314b43e57d955b1c004eb34fefea2e12bb92f001`
+- **Release ID:** `V31_PUBLIC_BETA_314b43e`
 
-## One Mac command after download
+## What it does
+Enter a PUBLIC EVM address, choose which of five supported chains to examine, and
+EXPLORE. The report retains unpriced/unrecognised assets and shows evidence,
+network-specific source coverage, and separately labelled risk/DEX observations.
+Source continuation is explicitly unverified until on-chain rechecked.
 
-Download `guardian360-v2.4.2-english-final.zip` to `~/Downloads`, then in Terminal:
+## Important limits
+- Provider discovery can be incomplete; **0 found** is not proof of no assets.
+- Approvals, NFT ownership, spam/phishing and behavioral assessment are partial.
+- GoPlus security signals do **not** certify safety; unassessed means unassessed.
+- A DEX liquidity/price observation is indicative; not a guaranteed sale price and
+  not automatically counted toward trusted USD totals.
+- This software has **not received an independent security audit**.
+- No wallet connection, signing, transaction or public revoke workflow.
 
-```bash
-cd ~/Myproject/GUARDIAN360 && unzip -o ~/Downloads/guardian360-v2.4.2-english-final.zip && cd guardian360-v2.4.2-english-final && chmod +x FINAL_LOCAL_MAC.sh && ./FINAL_LOCAL_MAC.sh
-```
-
-The command creates `.venv` if needed, installs dependencies, runs the consolidated offline QA **once** and starts API (127.0.0.1:8000) and UI (127.0.0.1:5173) in one terminal. It refuses to overwrite existing processes listening on those ports. Ctrl+C stops both. It never requests seed phrase/private keys.
-
-- UI: http://127.0.0.1:5173
-- API health: http://127.0.0.1:8000/api/health
-- Analytics owner (local only): http://127.0.0.1:5173/admin.html
-- Admin key remains in `.local/admin-key.txt` (never publish or paste online).
-
-### Scope and important limitations
-
-- Read-only scan: BNB Chain, Ethereum, Base and Arbitrum One. Incomplete indexes or RPC errors are labeled `INCOMPLETE`, **never SAFE**.
-- Token catalog, NFT and historical ERC-20/Permit2 approvals are **not comprehensive**. `0 approvals found` does not mean `0 approvals exist`.
-- Known MetaMask EIP-7702 delegation is classified informational, not an automatic compromise finding.
-- Manual on-chain permission verification is available. Actual revoke submission is disabled until clean testnet E2E and independent review. No mainnet signing for QA.
-- Analytics total scans is not unique people; unique-browser counts are opt-in and limited to that browser's pseudonym. Running on localhost does not measure community usage.
-
-## GitHub repository: Vubounty/guardian360
-
-Use `./FINALIZE_AND_PUBLISH_MAC.sh` to run the consolidated QA, perform a short local HTTP/CORS test, and then publish if the GitHub CLI is authenticated as Vubounty. Otherwise use `./PUBLISH_TO_VUBOUNTY.sh` after `gh auth login`. It creates a new public source repository if no repo exists. It will not force-push into an existing repo. The script does **not** publish a working public security scanner; GitHub Pages is static and does not run FastAPI or SQLite.
-
-GitHub Pages is set to manual dispatch only, and contains an offline **source-preview** with disabled scan / wallet actions when no separate reviewed HTTPS backend is configured. Do not enable real signing or place any admin keys / API credentials in `docs/`.
-
-### Publication gates
-
-Public read-only scan: deploy reviewed HTTPS backend + per-origin CORS + rate limits + logging/privacy policy + validated approval-coverage claims. Public revoke: clean testnet transaction + receipt + recheck, wallet interaction checks, and independent security review.
-
-## QA evidence
-
-`QA_FINAL.md` documents one consolidated QA run and remaining blockers. `FINAL_LOCAL_MAC.sh` runs automated checks once per extracted release folder and saves their report to `.local/qa-once.log`. `./qa/run_final_qa.sh` is available to run explicitly if code changes.
-
-© 2026 @SpaceAIFinance. All rights reserved. Code under MIT License; preserve license notice.
+## Release architecture
+- GitHub Pages publishes `docs/` from `main` with `.github/workflows/pages.yml`.
+- Render runs `backend/public_api.py` from `main`; `autoDeployTrigger` is off.
+- Backend release ID must EXACTLY match `docs/config.js` and a read-only `/api/health`.
+- `ALCHEMY_API_KEY` is configured **server side** in Render Dashboard; never commit it.
+- Source changes require PR review and CI. A passing CI test is not an audit.
