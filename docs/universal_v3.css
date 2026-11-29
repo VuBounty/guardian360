@@ -1,0 +1,37 @@
+/* V3 foundation candidate; one visible input, one action before a scan. */
+body{background:radial-gradient(ellipse 70% 30% at 40% 5%,#292141 0%,#10141e 60%,#0b1019 100%);}
+.g360-sidebar,.compact-status,.hero-code,.nav-right,.command .panelhead,.commandfoot,
+.consent-panel,.afterword,.methodology-disclosure{display:none!important}
+body:not(.has-report) main.wrap{max-width:940px;margin:0 auto;min-height:76vh;display:flex;flex-direction:column;justify-content:center}
+.hero{grid-template-columns:1fr!important;text-align:center;margin:0 auto 24px;max-width:830px}
+.hero h1{font-size:clamp(2.2rem,6vw,4.3rem)!important;line-height:1.08}
+.hero p{max-width:620px;margin:18px auto;font-size:1.04rem;line-height:1.65}
+.command{max-width:900px;margin:0 auto 16px!important;padding:14px!important;width:100%}
+.entryrow{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(205px,245px) minmax(125px,175px)!important;align-items:end;gap:12px!important}
+.wallet-control .field{height:100%;min-height:56px}
+.run{height:100%;min-height:56px;min-width:130px!important;font-size:1.05rem}
+body.has-report main.wrap{max-width:1360px;display:block;min-height:auto}
+body.has-report .hero{max-width:950px;margin:30px auto 20px}
+body.has-report .hero h1{font-size:clamp(1.8rem,3.2vw,2.8rem)!important}
+body.has-report .hero p{font-size:.92rem}
+.v3-answers{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:18px 20px;
+  margin:12px 0 22px;border:1px solid #3b4560;border-radius:18px;background:#171c2d}
+.v3-answers[hidden]{display:none}
+.v3-answers div:last-child{grid-column:1/-1}
+.v3-answers h3{margin:0 0 8px;font-size:1rem;color:#c5e9dd}
+.v3-answers p{margin:0;color:#d8ddec;line-height:1.5}
+@media(max-width:740px){body:not(.has-report) main.wrap{padding:0 16px;min-height:75vh}
+.entryrow{grid-template-columns:1fr!important}.run{width:100%}
+.hero h1{font-size:clamp(2rem,9vw,3rem)!important}
+.v3-answers{grid-template-columns:1fr}.v3-answers div:last-child{grid-column:auto}}
+/* Product identity without extra controls on the landing screen. */
+@media(min-width:1100px){header nav:before{content:'GUARDIAN 360 · UNIVERSAL BLOCKCHAIN INTELLIGENCE'!important;font-size:16px!important;letter-spacing:.02em!important}}
+#pasteWallet{display:none!important}
+
+/* Visible five-network selector: user sees scan scope before spending calls. */
+.command .fieldlabel{display:block;margin-bottom:8px}
+.commandfoot{display:flex!important;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.network{display:block!important;position:relative;min-width:0}
+.network-trigger{min-height:56px;height:56px;border-radius:11px}
+.network-menu{z-index:70}
+@media(max-width:740px){.entryrow{grid-template-columns:1fr!important;align-items:stretch}.network-trigger{width:100%}}

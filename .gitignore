@@ -21,3 +21,8 @@ backend/data/
 .local/
 backend/.venv/
 qa/local-output/
+
+# V3.1 local private artifacts — conservative addition
+*.db
+*.sqlite3
+!backend/.env.example

@@ -16,10 +16,18 @@ services:
         value: https://vubounty.github.io
       - key: GUARDIAN_PUBLIC_ENABLE_SCAN
         value: "true"
+      - key: G360_ALCHEMY_INVENTORY_ENABLE
+        value: "true"
+      - key: G360_ALCHEMY_RPC_ENABLE
+        value: "true"
+      - key: G360_ALCHEMY_NFT_ENABLE
+        value: "true"
+      - key: G360_TOKEN_EVIDENCE_ENABLE
+        value: "true"
       - key: GUARDIAN_PUBLIC_MAX_SCANS_PER_MINUTE
         value: "8"
       - key: MAX_TOKEN_PAGES
-        value: "8"
+        value: "12"
       - key: GUARDIAN_MAX_INDEXED_CANDIDATES
         value: "48"
       - key: MAX_TX_PAGES

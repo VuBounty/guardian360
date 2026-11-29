@@ -37,8 +37,8 @@ RECOGNIZED_TOKENS = {
         '0x82af49447d8a07e3bd95bd0d56f35241523fbab1': 'WETH',
     },
 }
-NATIVE_SYMBOLS = {'bsc': 'BNB', 'ethereum': 'ETH', 'base': 'ETH', 'arbitrum': 'ETH'}
-PROTECTED_SYMBOLS = {'ETH', 'BNB', 'USDT', 'USDC', 'WETH', 'WBNB', 'AXS', 'TWT', 'CAKE'}
+NATIVE_SYMBOLS = {'bsc': 'BNB', 'ethereum': 'ETH', 'base': 'ETH', 'arbitrum': 'ETH', 'avalanche': 'AVAX'}
+PROTECTED_SYMBOLS = {'ETH', 'BNB', 'AVAX', 'USDT', 'USDC', 'WETH', 'WBNB', 'AXS', 'TWT', 'CAKE'}
 # This threshold is deliberately heuristic: it flags an absurd token quantity for
 # investigation but is not proof of malicious behavior.
 REVIEW_BALANCE_THRESHOLD = Decimal('1e18')
@@ -119,9 +119,38 @@ def classify_token(token: dict, chain: str) -> dict:
         t['asset_category'] = 'unverified_identity'
     t['classification'] = 'review' if reasons else ('recognized_contract' if recognized_symbol else 'unverified')
     t['contract_recognized'] = recognized_symbol is not None
-    t['trusted_usd_eligible'] = bool(recognized_symbol is not None and not reasons and (t.get('balance_verification') in (None, 'verified')) and (t.get('price_source') is None or t.get('price_source') in ('defillama_by_chain_and_contract', 'coingecko_by_chain_and_contract')) and to_decimal(t.get('usd_value')) is not None and to_decimal(t.get('usd_value')) >= 0)
+    t['trusted_usd_eligible'] = bool(recognized_symbol is not None and not reasons and (t.get('balance_verification') == 'verified') and (t.get('price_source') in ('defillama_by_chain_and_contract', 'coingecko_by_chain_and_contract')) and to_decimal(t.get('usd_value')) is not None and to_decimal(t.get('usd_value')) >= 0)
     t['display_balance'] = concise_quantity(t.get('balance'))
     t['source_type'] = 'token_contract'  # never merge with native coin balance
+    # Multiple independent axes: balance verification, pricing, and risk evidence.
+    # A recognized contract is not a safety certification; a price miss is not spam.
+    signals = []
+    if verification == 'verified':
+        signals.append('BALANCE_VERIFIED')
+    else:
+        signals.append('INDEXER_ONLY' if str(t.get('balance_source') or '').startswith('indexer_')
+                       else 'BALANCE_NOT_VERIFIED')
+    if not t['trusted_usd_eligible']:
+        signals.append('UNPRICED_OR_EXCLUDED')
+    if t.get('possible_spam') is True or reputation in ('spam', 'scam', 'malicious'):
+        signals.append('POTENTIAL_SPAM')
+    if t.get('provider_balance_conflict'):
+        signals.append('SOURCE_BALANCE_CONFLICT')
+    if symbol in PROTECTED_SYMBOLS and recognized_symbol is None:
+        signals.append('TICKER_COLLISION_REVIEW')
+    if recognized_symbol is not None:
+        signals.append('RECOGNIZED_CONTRACT_IDENTITY')
+    t['risk_labels'] = signals
+    t['risk_assessment'] = {
+        'priority': 'REVIEW' if any(x in signals for x in
+                      ('POTENTIAL_SPAM', 'SOURCE_BALANCE_CONFLICT', 'TICKER_COLLISION_REVIEW'))
+                    else 'NOT_ASSESSED',
+        'balance_evidence': 'ONCHAIN_AT_BLOCK' if verification == 'verified'
+                            else 'INDEXER_OR_INCOMPLETE_RPC',
+        'risk_evidence': 'HEURISTIC_NOT_CONCLUSIVE',
+        'verified_safe': False,
+        'note': 'Unpriced does not mean spam; provider flags do not prove malicious code.',
+    }
     return t
 
 
@@ -253,3 +282,32 @@ def summarize_forensic(chains: list[dict]) -> dict:
         'usd_completeness': 'partial_or_unknown',
         'all_approvals_status': 'UNKNOWN_INCOMPLETE',
     }
+
+
+def annotate_permission(record: dict) -> dict:
+    """Risk terminology grounded in the type of allowance that was actually read.
+
+    Discovery is bounded: positive permission evidence is not proof that all
+    outstanding permissions were enumerated. High exposure is not maliciousness.
+    """
+    out = dict(record)
+    kind = str(out.get('kind') or '')
+    if kind == 'erc20_allowance':
+        standard = 'ERC20'
+        signal = 'UNLIMITED_ALLOWANCE' if out.get('unlimited') else 'ACTIVE_ALLOWANCE'
+    elif kind == 'nft_operator':
+        standard = 'ERC721_OR_ERC1155_OPERATOR'
+        signal = 'NFT_OPERATOR_APPROVAL'
+    elif kind == 'permit2_spender':
+        standard = 'PERMIT2_ALLOWANCE_TRANSFER'
+        signal = 'PERMIT2_SPENDER_ALLOWANCE'
+    else:
+        standard = 'UNKNOWN_PERMISSION'
+        signal = 'PERMISSION_REVIEW_REQUIRED'
+    out['permission_standard'] = standard
+    out['risk_labels'] = [signal]
+    out['risk_severity'] = 'ELEVATED_EXPOSURE' if out.get('unlimited') or kind == 'nft_operator' else 'REVIEW'
+    out['evidence_confidence'] = 'CURRENT_STATE_READ_BOUNDED_DISCOVERY'
+    out['is_malicious_confirmed'] = False
+    out['coverage_note'] = 'An active discovered permission does not establish completeness of historical discovery.'
+    return out

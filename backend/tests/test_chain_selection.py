@@ -51,4 +51,4 @@ def test_chains_metadata():
             return await c.get('/api/chains')
     response=asyncio.run(check())
     assert response.status_code==200
-    assert set(x['key'] for x in response.json()['chains'])=={'bsc','ethereum','base','arbitrum'}
+    assert set(x['key'] for x in response.json()['chains'])=={'bsc','ethereum','base','arbitrum','avalanche'}

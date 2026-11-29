@@ -5,15 +5,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14121f">
 <meta name="description" content="GUARDIAN 360 — read-only, evidence-first blockchain wallet security console. No wallet connection required for scanning.">
-<title>Guardian 360 — Wallet Intelligence · V2.6 Live Read-only</title>
-<link rel="stylesheet" href="styles.css?v=260live">
+<title>GUARDIAN 360 — Universal Blockchain Intelligence</title>
+<link rel="stylesheet" href="styles.css?v=261live">
 <link rel="stylesheet" href="visual_v26.css?v=261live">
 <link rel="stylesheet" href="premium_v26.css?v=262live">
-<script src="config.js?v=260live" defer></script>
-<script src="app.js?v=260live" defer></script>
+<link rel="stylesheet" href="universal_v3.css?v=3dev1">
+<script src="config.js?v=261live" defer></script>
+<script src="app.js?v=261live" defer></script>
 <!-- Transaction-capable revoke.js is NEVER loaded in this read-only V2.6 live read-only. -->
 
-<script src="readability.js?v=260live" defer></script>
+<script src="readability.js?v=261live" defer></script>
 </head>
 <body>
 <div class="topline" aria-hidden="true"></div>
@@ -29,7 +30,7 @@
   </nav>
   <div class="side-group-label">SECURITY CONTROLS</div>
   <div class="sidebar-note"><span class="note-led"></span><strong>Read-only by design</strong><small>No wallet connection or transaction signing in this public candidate.</small></div>
-  <div class="side-footer">GUARDIAN 360 <span>V2.6</span><small>LIVE READ-ONLY SCANNER</small></div>
+  <div class="side-footer">GUARDIAN 360 <span>V2.6.1</span><small>LIVE READ-ONLY SCANNER</small></div>
 </aside>
 <div id="translatePanel" class="translation-panel" role="dialog" aria-label="Language and translation guidance" hidden>
 <strong>LANGUAGE / TRANSLATION</strong>
@@ -39,28 +40,28 @@
 <button type="button" id="closeTranslatePanel" class="button button-small button-quiet">CLOSE</button>
 </div>
 <header class="wrap" id="top"><nav aria-label="Main navigation">
-  <div class="brand"><div class="mark" aria-hidden="true">G<span>360</span></div><div><div class="brandname">Guardian<span>360</span></div><div class="brandtag">SECURITY INTELLIGENCE WORKSPACE</div></div></div>
+  <div class="brand"><div class="mark" aria-hidden="true">G<span>360</span></div><div><div class="brandname">Guardian<span>360</span></div><div class="brandtag">UNIVERSAL BLOCKCHAIN INTELLIGENCE</div></div></div>
   <div class="nav-right"><button type="button" id="fontToggle" class="button button-small button-quiet accessibility-toggle" aria-label="Increase text size" title="Increase text size">A+</button><button type="button" id="translateHelp" class="button button-small button-quiet accessibility-toggle" aria-label="Translate this page" title="Language / Translate page">🌐 LANGUAGE</button><span class="indicator"><span id="apiLed" class="led off"></span><span id="apiStatus">CHECKING ENGINE</span></span><span class="indicator"><span class="led"></span>SCAN READ ONLY</span><span class="testtag">READ-ONLY MODE</span></div>
 </nav></header>
 <div class="wrap compact-status" role="note">MULTICHAIN INVENTORY &amp; SECURITY REVIEW <span class="compact-status-right">LIVE DISCOVERY COVERAGE VARIES BY NETWORK</span></div>
 <main class="wrap" id="mainContent">
 <section class="hero" aria-label="Introduction">
-  <div><div class="eyebrow">WALLET INTELLIGENCE / V2.6</div><h1>Discover your assets.<br><em>Trace the risks.</em></h1><p>Identify assets across selected networks, including suspicious and unpriced tokens. Review permissions and evidence after the asset register.</p></div>
+  <div><div class="eyebrow">GUARDIAN 360 / UNIVERSAL BLOCKCHAIN INTELLIGENCE</div><h1>One address.<br><em>Clear answers.</em></h1><p>No Wallet Connection. Just an Address. Discover assets and contract signals across supported networks. We show what was found, what was verified, and what remains unknown.</p></div>
   <div class="hero-code"><div>SECURITY MODE <strong>DEFAULT_READ_ONLY</strong></div><div>NETWORK SCOPE <strong>USER_SELECTED</strong></div><div>WALLET CONNECT <strong>DISABLED_IN_PUBLIC</strong></div><div>TX SIGNING <strong>DISABLED_IN_PUBLIC</strong></div></div>
 </section>
 <form id="scanForm" class="panel command" novalidate>
   <div class="panelhead"><span class="paneltitle">SECURITY SCANNER</span><span class="micro">NO SEED PHRASE · NO PRIVATE KEY</span></div>
   <div class="entryrow">
-    <div class="wallet-control"><label class="fieldlabel" for="wallet">WALLET ADDRESS</label><div class="field"><span class="prompt">&gt;</span><input id="wallet" name="wallet" placeholder="0x... (40 hexadecimal characters)" spellcheck="false" autocomplete="off" autocapitalize="off" maxlength="42" aria-describedby="walletHint"><button type="button" class="icon-btn" id="pasteWallet" title="Paste wallet address">PASTE</button></div></div>
-    <div class="network" id="networkWrap"><span class="fieldlabel">BLOCKCHAIN NETWORKS <span id="selectedCount">(1 SELECTED)</span></span><button type="button" id="networkTrigger" class="network-trigger" aria-haspopup="dialog" aria-expanded="false" aria-controls="networkMenu"><span class="network-main"><small>◈</small><b id="networkSummary">BNB Smart Chain</b></span><span class="chev">⌄</span></button>
+    <div class="wallet-control"><label class="fieldlabel" for="wallet">WALLET OR CONTRACT ADDRESS</label><div class="field"><span class="prompt">&gt;</span><input id="wallet" name="wallet" placeholder="0x... (40 hexadecimal characters)" spellcheck="false" autocomplete="off" autocapitalize="off" maxlength="42" aria-describedby="walletHint"><button type="button" class="icon-btn" id="pasteWallet" title="Paste wallet address">PASTE</button></div></div>
+    <div class="network" id="networkWrap"><span class="fieldlabel">BLOCKCHAIN NETWORKS <span id="selectedCount">(5 SELECTED)</span></span><button type="button" id="networkTrigger" class="network-trigger" aria-haspopup="dialog" aria-expanded="false" aria-controls="networkMenu"><span class="network-main"><small>◈</small><b id="networkSummary">5 NETWORKS SELECTED</b></span><span class="chev">⌄</span></button>
       <div id="networkMenu" class="network-menu" role="dialog" aria-label="Choose blockchain networks" hidden>
-        <div class="menuhead"><span>SELECT NETWORKS</span><span id="optionCount">1/4</span></div>
+        <div class="menuhead"><span>SELECT NETWORKS</span><span id="optionCount">5/5</span></div>
         <input type="search" id="chainSearch" class="menusearch" placeholder="SEARCH BY NETWORK / CHAIN ID" aria-label="Search blockchains">
         <div id="networkOptions" role="group" aria-label="Available network list"></div>
         <div class="menubottom"><button type="button" id="selectAll" class="button button-small button-quiet">ALL</button><button type="button" id="clearChains" class="button button-small button-quiet">CLEAR</button><button type="button" id="applyChains" class="button button-small button-primary">APPLY ✓</button></div>
       </div>
     </div>
-    <div><span class="fieldlabel">SCAN COMMAND</span><button type="submit" id="scanButton" class="button button-primary run"><span id="scanButtonText">RUN SECURITY SCAN  ↗</span></button></div>
+    <div><span class="fieldlabel">SCAN COMMAND</span><button type="submit" id="scanButton" class="button button-primary run"><span id="scanButtonText">EXPLORE  ↗</span></button></div>
   </div>
   <div id="error" class="error" role="alert" aria-live="assertive"></div>
   <div class="commandfoot"><span><b>ZERO TRUST:</b> public wallet addresses only; MetaMask is not connected during scans</span><span id="scanHint">WAITING FOR INPUT // BSC SELECTED</span></div>
@@ -69,6 +70,7 @@
 <section id="report" class="report" aria-label="Wallet scan results" hidden>
   <div class="bar"><div><div class="eyebrow">YOUR SCAN REPORT <span> / </span> <span id="auditScope">-</span></div><div class="micro report-wallet" id="auditAddress"></div></div><div class="toolbar"><button type="button" class="button button-small button-quiet" id="exportJSON">↓ EXPORT JSON</button><button type="button" class="button button-small button-quiet" id="scrollTop">↑ TOP</button></div></div>
   <div id="stats" class="stats"></div>
+  <section id="v3PlainAnswers" class="v3-answers" hidden aria-label="Simple results explained"></section>
   <div id="networkCoverage" class="network-strip" aria-label="Network discovery coverage"></div>
   <div class="audit">
     <section class="panel detail">
@@ -83,7 +85,7 @@
       </div>
       <div id="tabcontent" class="tabcontent" role="tabpanel" aria-live="polite"></div>
     </section>
-    <details class="audit-technical"><summary>Advanced diagnostics, source trace and independent comparisons</summary><aside class="aside">
+    <details class="audit-technical"><summary>FORENSIC — evidence details, source trace and independent comparisons</summary><aside class="aside">
       <section class="panel aside-panel"><div class="eyebrow">[ SYSTEM TRACE / LIVE RESPONSE ]</div><div id="auditLog" class="terminal" aria-live="polite"></div><div class="separate"></div><p class="micro">Browser-side status and scan-scope log; not a trace of individual RPC calls.</p></section>
       <section class="panel aside-panel"><div class="eyebrow">SCAN BOUNDARIES / SCOPE</div><div class="separate"></div><div class="aboutline"><span>PRIVATE KEY ACCESS</span><b>NONE</b></div><div class="aboutline"><span>WALLET CONNECTION</span><b>DISABLED</b></div><div class="aboutline"><span>TX SIGNATURE</span><b>DISABLED</b></div><div class="aboutline"><span>FULL APPROVAL HISTORY</span><b class="warning-text">NOT GUARANTEED</b></div><div class="aboutline"><span>SAFETY CERTIFICATE</span><b class="danger-text">NOT ISSUED</b></div></section>
       <section class="panel aside-panel"><div class="eyebrow">EXTERNAL BENCHMARK</div><div class="separate"></div><div id="referenceLinks" class="benchmark-links"></div><p class="micro">Open independent benchmarks using a public address; no wallet connection required.</p></section>
@@ -101,7 +103,7 @@
 <section class="afterword panel"><div class="eyebrow">ZERO TRUST / OPERATING PRINCIPLES</div><div class="principles"><div><strong>01 / DETECT</strong><p>Separate verified findings from suspicion.</p></div><div><strong>02 / VERIFY</strong><p>Zero approvals discovered does not prove none exist.</p></div><div><strong>03 / PROTECT</strong><p>No signatures or access to funds during scanning.</p></div></div></section>
 </main>
 <footer class="wrap summaryfoot" aria-label="Legal and technical footer">
- <span class="footer-left">GUARDIAN_360 · V2.6 RC INTEGRATION · PUBLIC DEPLOYMENT ON HOLD</span>
+ <span class="footer-left">GUARDIAN_360 · V3 FOUNDATION CANDIDATE · READ-ONLY · COVERAGE MAY BE PARTIAL</span>
  <span class="footer-copyright" translate="no">© 2026 @SpaceAIFinance. All rights reserved.</span>
  <span class="footer-right">READ ONLY / EVIDENCE FIRST / NEVER OVERCLAIM</span>
 </footer>

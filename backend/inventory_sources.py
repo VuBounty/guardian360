@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from decimal import Decimal, InvalidOperation
 from collections import defaultdict
+import json
 import re
 
 ADDRESS = re.compile(r'^0x[0-9a-fA-F]{40}$')
@@ -32,8 +33,8 @@ def union_token_candidates(*provider_lists: list[dict]) -> tuple[list[dict], dic
                 continue
             key = contract.lower()
             source = str(item.get('source') or 'unknown-indexer')[:80]
-            raw = str(item.get('raw_balance') or '')
-            if not raw.isdigit() or int(raw) == 0:
+            raw = str(item.get('raw_balance') or '').lstrip('0') or '0'
+            if len(raw) > 78 or not raw.isdigit() or raw == '0':
                 invalid += 1
                 continue
             if key not in merged:
@@ -80,7 +81,7 @@ def asset_register(chains: list[dict]) -> dict:
     assets: list[dict] = []
     per_chain = []
     for c in chains:
-        chain_id = int(c.get('chain_id') or {'bsc':56,'ethereum':1,'base':8453,'arbitrum':42161}[c['chain']])
+        chain_id = int(c.get('chain_id') or {'bsc':56,'ethereum':1,'base':8453,'arbitrum':42161,'avalanche':43114}[c['chain']])
         key = c['chain']
         start = len(assets)
         if c.get('native_status') == 'verified':
@@ -119,7 +120,10 @@ def asset_register(chains: list[dict]) -> dict:
                            'chain_id': chain_id, 'chain': key, 'standard': standard,
                            'symbol': str(nft.get('symbol') or 'NFT'), 'name': str(nft.get('name') or ''),
                            'contract': contract, 'token_id': token_id, 'balance': nft.get('balance'),
-                           'verification': 'INDEXER_ONLY', 'category': 'nft_unverified',
+                           'verification': ('VERIFIED' if nft.get('verification_status') == 'ONCHAIN_HOLDING_VERIFIED_AT_BLOCK'
+                                            else 'NOT_HELD' if nft.get('verification_status') == 'ONCHAIN_NOT_HELD_AT_BLOCK'
+                                            else 'INDEXER_ONLY'),
+                           'category': 'nft_unverified' if nft.get('verification_status') != 'ONCHAIN_HOLDING_VERIFIED_AT_BLOCK' else 'nft_verified',
                            'value_usd': None, 'source': [nft.get('source') or 'unknown']})
         coverage = c.get('coverage') or {}
         sources = coverage.get('inventory_sources') or []
@@ -129,3 +133,45 @@ def asset_register(chains: list[dict]) -> dict:
     return {'schema': 'guardian360.asset-register.v2.6.rc',
             'discovered_assets': len(assets), 'assets': assets, 'chains': per_chain,
             'global_completeness': 'NOT_ESTABLISHED', 'revoke_enabled': False}
+
+
+# One-page continuation accepts only bounded, flat provider cursor values.
+# The client may request another page, but cannot choose a different host,
+# inject arbitrary query options or evade the public API admission limiter.
+CURSOR_KEYS = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,63}$")
+
+
+def validated_page_cursor(cursor: dict) -> dict:
+    if not isinstance(cursor, dict) or not 1 <= len(cursor) <= 12:
+        raise ValueError('Page cursor must contain 1 to 12 fields')
+    try:
+        packed = json.dumps(cursor, ensure_ascii=True, allow_nan=False)
+    except (ValueError, TypeError) as exc:
+        raise ValueError('Unsupported page cursor') from exc
+    if len(packed) > 2048:
+        raise ValueError('Page cursor exceeds allowed size')
+    clean = {}
+    for key, value in cursor.items():
+        if not isinstance(key, str) or not CURSOR_KEYS.fullmatch(key):
+            raise ValueError('Invalid page cursor key')
+        if isinstance(value, bool) or value is None:
+            clean[key] = value
+        elif isinstance(value, int) and -(2**63) <= value <= 2**63 - 1:
+            clean[key] = value
+        elif isinstance(value, str) and len(value) <= 1024 and all(32 <= ord(ch) < 127 for ch in value):
+            clean[key] = value
+        else:
+            raise ValueError('Invalid page cursor value')
+    # Preserve exact provider cursor fields; never add a client-chosen URL/path.
+    return clean
+
+
+def discovered_observation(token: dict, chain: str, source: str) -> dict:
+    """Prepare a positive indexer observation for display, NEVER price it."""
+    from forensic import classify_token
+    row = dict(token)
+    row.update(source=source, discovered_by=[source], usd_value=None,
+               usd_price=None, trusted_usd_eligible=False,
+               price_source=None, balance_verification='not_checked_continuation',
+               balance_source='indexer_unverified', price_status='excluded_unverified')
+    return classify_token(row, chain)
