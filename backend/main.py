@@ -23,6 +23,7 @@ from pydantic import BaseModel, Field
 from forensic import classify_token, classify_delegation, evaluate_coverage, summarize_forensic, exact_balance, annotate_permission
 from asset_valuation import BSC_CATALOG, ETHEREUM_CATALOG, reconcile_assets, native_usd_quote
 from inventory_sources import union_token_candidates, asset_register, inventory_status, validated_page_cursor, discovered_observation
+from contract_xray_v32 import resolve_contract
 from subject_v3 import classify_code, decode_eip1967_storage, EIP1967_IMPLEMENTATION, EIP1967_ADMIN
 from evidence_v3 import project_v3
 from intelligence_v31 import build_assessment
@@ -356,6 +357,7 @@ async def continue_asset_inventory(client: httpx.AsyncClient, wallet: str, chain
                 'tokens': [], 'nft_assets': page[0],
                 'next_page_params': page.next_page_params,
                 'source_pages_exhausted': page[1],
+                'truncated_reason': page.truncated_reason,
                 'fetched_records': len(page[0]),
                 'balance_scope': 'NFT_INDEXER_ONLY_NOT_ONCHAIN_RECHECKED',
                 'global_completeness': 'NOT_ESTABLISHED', 'revoke_enabled': False}
@@ -815,9 +817,9 @@ async def scan_chain(client: httpx.AsyncClient, key: str, cfg: dict, wallet: str
         if int(chain_id, 16) != cfg["id"]:
             raise ValueError("RPC chain ID mismatch — refusing untrusted data")
         block = int(blockhex, 16)
-        # Native balance and token balances use the SAME per-chain snapshot block.
-        nativehex = await rpc(client, rpc_url, "eth_getBalance", [wallet, hex(block)])
-        result.update(block=block, native_status="verified", native_balance=numeric_string(int(nativehex, 16), 18))
+        if block < 0:
+            raise ValueError("Invalid block number")
+        result["block"] = block
     except Exception as exc:
         result["error"] = short_error(exc)
         result["coverage"]["rpc"] = "unavailable: " + result["error"]
@@ -828,6 +830,19 @@ async def scan_chain(client: httpx.AsyncClient, key: str, cfg: dict, wallet: str
         return await inventory_when_rpc_unavailable(client, key, cfg, wallet,
                                                     indexer_url, result)
     result["coverage"]["rpc"] = "live_head_checked"
+    # A verified chain/head is sufficient to attempt subject identification.
+    # Preserve the previous indexer-only wallet fallback if native balance fails.
+    native_failed = False
+    try:
+        nativehex = await rpc(client, rpc_url, "eth_getBalance", [wallet, hex(block)])
+        if not isinstance(nativehex, str) or not re.fullmatch(r"0x(?:0|[1-9a-fA-F][0-9a-fA-F]{0,63})", nativehex):
+            raise ValueError("Invalid native balance quantity")
+        result.update(native_status="verified", native_balance=numeric_string(int(nativehex, 16), 18))
+    except Exception as exc:
+        native_failed = True
+        result["error"] = short_error(exc)
+        result["coverage"]["rpc"] = "unavailable: " + result["error"]
+        result["coverage"]["subject_scope"] = "CHAIN_AND_HEAD_CHECKED; INDEPENDENT_SUBJECT_ATTEMPT; NATIVE_UNVERIFIED"
     try:
         # One block per network for account code, holdings and proxy-slot evidence.
         code = await rpc(client, rpc_url, "eth_getCode", [wallet, hex(block)])
@@ -845,15 +860,33 @@ async def scan_chain(client: httpx.AsyncClient, key: str, cfg: dict, wallet: str
                                   'method':'eth_getStorageAt', 'block_number':block,
                                   'reason':type(exc).__name__})
             result["subject_intelligence"]["proxy_storage_hints"] = hints
-        if isinstance(code, str) and code.lower().startswith("0xef0100") and len(code) == 48:
-            result["delegation"] = classify_delegation({"status": "eip7702_delegated", "delegate": "0x" + code[8:48], "meaning": "An EIP-7702 delegation designation exists on this chain."}, key)
+        subject = result["subject_intelligence"]
+        if subject["state"] == "EIP7702_DELEGATION":
+            result["delegation"] = classify_delegation({"status": "eip7702_delegated", "delegate": subject["delegate"], "meaning": "An EIP-7702 delegation designation exists on this chain."}, key)
+        elif subject["state"] == "UNKNOWN":
+            result["delegation"] = {"status": "unverified", "error": "INVALID_CODE_OBSERVATION"}
         else:
-            result["delegation"] = {"status": "none_detected" if code in ("0x", "0x0", "0x00") else "contract_or_custom_code"}
+            result["delegation"] = {"status": "none_detected" if code in ("0x", "0x00") else "contract_or_custom_code"}
     except Exception as exc:
         result["delegation"] = {"status": "unverified", "error": short_error(exc)}
         result["subject_intelligence"] = {'state':'UNAVAILABLE','evidence_status':'UNAVAILABLE',
              'block_number':block,'method':'eth_getCode','error_type':type(exc).__name__}
 
+    # Additive contract sidecar: a bounded failure must not suppress wallet data.
+    if result.get("subject_intelligence", {}).get("state") in ("CONTRACT_CODE_PRESENT", "EIP7702_DELEGATION"):
+        async def read_contract(method, params):
+            return await rpc(client, rpc_url, method, params)
+        try:
+            result["contract_xray"] = await resolve_contract(read_contract, cfg["id"], wallet, block, code)
+        except Exception:
+            result["contract_xray"] = {"schema": "guardian360.contract_xray.v1",
+                "chain_id": cfg["id"], "subject_address": wallet, "resolution_state": "UNAVAILABLE",
+                "authority_status": "UNKNOWN", "effective_execution_status": "UNKNOWN",
+                "stop_reason": "RESOLVER_UNAVAILABLE"}
+
+    if native_failed:
+        return await inventory_when_rpc_unavailable(client, key, cfg, wallet,
+                                                    indexer_url, result)
     result["coverage"]["inventory_sources"] = []
     tok_items = []
     tx_items = []

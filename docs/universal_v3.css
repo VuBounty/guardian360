@@ -35,3 +35,22 @@ body.has-report .hero p{font-size:.92rem}
 .network-trigger{min-height:56px;height:56px;border-radius:11px}
 .network-menu{z-index:70}
 @media(max-width:740px){.entryrow{grid-template-columns:1fr!important;align-items:stretch}.network-trigger{width:100%}}
+
+/* V3.2 P04: additive contract view; keep wallet navigation available. */
+#stats[hidden],#networkCoverage[hidden],#v3PlainAnswers[hidden]{display:none!important}
+.tabbar{flex-wrap:wrap;overflow-x:visible}
+.tabbar .tab{min-height:44px}
+.tabbar .tab:focus-visible,.xray summary:focus-visible{outline:2px solid #b4e4d9;outline-offset:-3px}
+.xray{color:#e5e8f3;min-width:0;font:400 14px/1.55 var(--ui,system-ui,sans-serif);overflow-wrap:anywhere}
+.xray-intro{padding:4px 0 16px}.xray-kicker,.xray-label{font-size:11px;font-weight:700;letter-spacing:.08em;color:#b4e4d9}
+.xray h2{font-size:clamp(22px,3vw,32px);letter-spacing:-.03em;line-height:1.16;margin:8px 0 10px;color:#f3f4fa}
+.xray p{margin:8px 0;color:#d5dbea;line-height:1.55}.xray-intro p{max-width:76ch}
+.xray-card{border:1px solid #48435c;background:#1c2031;border-radius:14px;padding:18px;margin:0 0 12px;min-width:0}
+.xray-card-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}.xray-card h3{font-size:17px;margin:0;color:#f2f4fc}.xray-card-head>span{font-size:12px;color:#d7cfec;font-weight:600}
+.xray-summary{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}.xray-summary>div{border:1px solid #514c64;border-radius:10px;padding:12px;background:#25283c;min-width:0}.xray-summary span{display:block;font-size:12px;color:#c6bed9;margin-bottom:6px}.xray-summary strong{font-size:16px;color:#f1d8aa;display:block}
+.xray .xray-note{font-size:13px;color:#d1c9e1}.xray-detail{border-top:1px solid #48435c;margin-top:12px}.xray-detail summary{cursor:pointer;min-height:44px;padding:12px 0;font-weight:600;line-height:1.5;color:#e0deee}.xray-detail summary span{color:#b4e4d9;font-size:11px;letter-spacing:.06em;margin-right:8px}
+.xray-body{padding:6px 0 12px}.xray dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;margin:10px 0}.xray-field{min-width:0}.xray dt{color:#c6bed9;font-size:12px}.xray dd{margin:2px 0 0;color:#f0f1f8;font-size:13px;overflow-wrap:anywhere}.xray h4{font-size:14px;color:#e9e6f6;margin:14px 0 6px}
+.xray-node,.xray-claim{border:1px solid #49465e;border-radius:10px;background:#222638;padding:12px;margin:10px 0;min-width:0}.xray-claim header{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;position:static;background:none;border:0;padding:0}.xray-claim header strong{text-transform:none;font-size:14px;color:#f2f4fa}.xray-status{font-size:11px;font-weight:700;letter-spacing:.02em;color:#e9d7b5;border:1px solid #71664f;padding:3px 7px;border-radius:5px;display:inline-block}.xray pre{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;max-width:100%;font:12px/1.5 ui-monospace,monospace;background:#151a29;padding:10px;border-radius:7px;color:#e0deee;margin:6px 0 12px}
+@media(max-width:600px){.xray-card{padding:13px}.xray-summary,.xray dl{grid-template-columns:1fr}.xray-intro{padding-bottom:10px}.tabbar .tab{padding:9px 10px}.xray h2{font-size:24px}}
+
+@media(min-width:1100px){body.contract-view header.wrap,body.contract-view main.wrap,body.contract-view footer.wrap{width:min(calc(100% - 64px),1200px);margin-left:auto;margin-right:auto}}

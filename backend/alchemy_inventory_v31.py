@@ -8,6 +8,7 @@ No key is stored, returned, logged or attached to a user-controlled URL.
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import re
 from urllib.parse import quote
@@ -176,6 +177,38 @@ async def alchemy_token_index(client: httpx.AsyncClient, wallet: str, chain: str
 
 
 # Optional, bounded NFT owner inventory. Evidence only until direct RPC recheck.
+# The provider's compact owner rows omit tokenType; never guess ERC-721/1155.
+MAX_NFT_RESPONSE_BYTES = 16 * 1024 * 1024
+
+
+class NftPage(tuple):
+    def __new__(cls, items, next_cursor, unresolved_count=0):
+        obj = tuple.__new__(cls, (items, next_cursor))
+        obj.unresolved_count = unresolved_count
+        return obj
+
+
+def _potential_nft_identity(item):
+    """Detect otherwise plausible NFT candidates rejected by the typed parser."""
+    if not isinstance(item, dict):
+        return False
+    meta = item.get('contract')
+    addr = meta.get('address') if isinstance(meta, dict) else None
+    if not isinstance(addr, str) or not ADDRESS.fullmatch(addr):
+        addr = item.get('contractAddress')
+    ident = item.get('tokenId')
+    if not isinstance(addr, str) or not ADDRESS.fullmatch(addr):
+        return False
+    if not isinstance(ident, str) or len(ident) > 80 or not re.fullmatch(r'(?:[0-9]+|0[xX][0-9a-fA-F]+)', ident):
+        return False
+    num = int(ident, 16) if ident.lower().startswith('0x') else int(ident, 10)
+    if num >= 1 << 256:
+        return False
+    qty = str(item.get('balance'))
+    if re.fullmatch(r'[0-9]{1,78}', qty) and int(qty) == 0:
+        return False
+    return True
+
 def alchemy_nft_enabled(chain: str) -> bool:
     return (os.getenv('G360_ALCHEMY_NFT_ENABLE', 'false').lower() == 'true'
             and alchemy_enabled(chain))
@@ -235,12 +268,20 @@ async def alchemy_nft_page(client: httpx.AsyncClient, wallet: str, chain: str, e
     # No SPAM/AIRDROP exclusion filters: source observations remain visible.
     url = ('https://' + ALCHEMY_NETWORKS[chain] + '.g.alchemy.com/nft/v3/'
            + quote(key, safe='') + '/getNFTsForOwner')
-    query = {'owner': wallet, 'pageSize': 100, 'withMetadata': 'false'}
+    # Request the typed response, not RawOwnedBaseNft (contractAddress/tokenId/balance only).
+    # Cache-only metadata avoids live token-URI fetching; no media is consumed here.
+    query = {'owner': wallet, 'pageSize': 100, 'withMetadata': 'true',
+             'tokenUriTimeoutInMs': 0}
     if page_key:
         query['pageKey'] = page_key
-    response = await client.get(url, params=query, timeout=18)
-    response.raise_for_status()
-    payload = response.json()
+    body = bytearray()
+    async with client.stream('GET', url, params=query, timeout=18, follow_redirects=False) as response:
+        response.raise_for_status()
+        async for chunk in response.aiter_bytes(chunk_size=65536):
+            if len(body) + len(chunk) > MAX_NFT_RESPONSE_BYTES:
+                raise ValueError('NFT_RESPONSE_BYTE_BUDGET')
+            body.extend(chunk)
+    payload = json.loads(body)
     if not isinstance(payload, dict) or not isinstance(payload.get('ownedNfts'), list):
         raise ValueError('Unexpected Alchemy NFT response')
     rows = payload['ownedNfts']
@@ -251,7 +292,9 @@ async def alchemy_nft_page(client: httpx.AsyncClient, wallet: str, chain: str, e
                             or any(ord(c) < 32 or ord(c) > 126 for c in nxt)):
         raise ValueError('Malformed Alchemy NFT continuation cursor')
     parsed = [parse_alchemy_nft(item, explorer) for item in rows]
-    return [item for item in parsed if item], nxt or None
+    unresolved = sum(value is None and _potential_nft_identity(raw)
+                     for raw, value in zip(rows, parsed))
+    return NftPage([item for item in parsed if item], nxt or None, unresolved)
 
 
 async def alchemy_nft_index(client: httpx.AsyncClient, wallet: str, chain: str,
@@ -266,13 +309,19 @@ async def alchemy_nft_index(client: httpx.AsyncClient, wallet: str, chain: str,
     seen = set()
     for page in range(max_pages):
         try:
-            items, next_cursor = await alchemy_nft_page(client, wallet, chain, explorer, page_key=cursor)
+            response = await alchemy_nft_page(client, wallet, chain, explorer, page_key=cursor)
+            items, next_cursor = response
         except Exception as exc:
             if page == 0:
                 raise
             return AlchemyPages(rows, False, {'pageKey': cursor} if cursor else None,
                                 page, 'PAGE_ERROR:' + type(exc).__name__)
         rows.extend(items)
+        if response.unresolved_count:
+            # Preserve typed observations, but do not advance past unresolved identities.
+            # A fresh scan after source recovery is necessary, not a false empty/exhausted page.
+            return AlchemyPages(rows, False, None, page + 1,
+                                'NFT_SCHEMA_UNRESOLVED_ROWS:' + str(response.unresolved_count))
         if not next_cursor:
             return AlchemyPages(rows, True, None, page + 1)
         if next_cursor == cursor or next_cursor in seen:

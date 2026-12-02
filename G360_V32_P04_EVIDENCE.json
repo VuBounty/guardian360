@@ -1,0 +1,104 @@
+{
+  "baseline": "a369eb964030c8aa28957f8a72a7072c43817d33",
+  "branch": "feat/v32-contract-xray-foundation",
+  "browser_screenshot_hashes": {},
+  "design_deviation": "Injected offline browser fixtures, not actual server delivery or real device. Full contrast/accessibility and 5/10/30 comprehension measurements pending.",
+  "documented_ui_assertions": 58,
+  "files": {
+    "G360_V32_P04_UX_ACCEPTANCE.md": "83f06c296877b47c2095e60fae38e9e175b25fcd262c21f92cc0df0a958bdc1a",
+    "docs/app.js": "174753c1f96111fd2230aef590f56db99d3f935bebcce8325320981db8406226",
+    "docs/index.html": "83a809c3fe1c781124f69004f982cf633091ac9268ed9e84213ec5ee5c995813",
+    "docs/universal_v3.css": "22e01c64753db0dc7877c4c1be19ef9d0f8ee25d0207930be447a5bf86e4d9bd",
+    "qa/visual_v32_p04.py": "7a91ac9cea20c788e165ea82eee34ba34fbcce4d48a90a5b6b8ba4a49ffe61cf"
+  },
+  "fresh_visual_acceptance": "OWNER_REVIEW_AND_REAL_DEVICE_PENDING",
+  "generated_utc": "2026-11-30T09:39:48.581509+00:00",
+  "legacy_browser_readability": "PREVIOUS_FAIL_RETAINED; P04 CURRENT ENGLISH RESULT_VIEW CHECKS SEPARATE",
+  "live_rpc": "NOT_RUN",
+  "mocked_browser": "NOT_RUN_NO_EXISTING_BROWSER_RUNTIME",
+  "new_python_tests": 0,
+  "next_action": "P04: complete mocked browser acceptance on Mac with existing/approved Playwright runtime, then P05. No release or production changes.",
+  "node": "v22.14.0",
+  "owner_acceptance_record": "reports/p08-acceptance/P08-4u6roaff",
+  "prior_evidence_sha256": "df082a466760db936d506417889259c0bf3c4957cee8e974443f5546904f894f",
+  "production": "NOT_RECHECKED",
+  "python": "3.14.8",
+  "regression_count": 312,
+  "scope": "Additive per-chain Contract X-Ray view; contract-first on observed code/delegation; assets default for wallet/unknown; progressive evidence; escape external content; stale continuation guard. No backend or API changes.",
+  "spec_sha256": "d83977775bbad6de02c91e3eebe27c0e44f56048a319107a830d195d2576b919",
+  "status": "P04_OFFLINE_CODE_PASS_BROWSER_PENDING",
+  "tests": [
+    {
+      "exit_code": 0,
+      "log_sha256": "0ee637a79b6cb0b638f92e810fcb5dbb7c4e3ef7f2d6ea9302a63093d5700697",
+      "status": "PASS",
+      "test": "python_regression"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "2d8b61c3ca77b577947848780c63d6041dcc37d2dc1dc8c8b59086ff3cae6010",
+      "status": "PASS",
+      "test": "python_p02a"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "42bd1f288d16877ac60037f9d57e41ce3e2c5c8e1686a65ea1f03fffbf670b1e",
+      "status": "PASS",
+      "test": "python_p02b"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "ec1be6b2d1ba921ba68856aabe35225d884d804efe9f98b705264c26d17f28e2",
+      "status": "PASS",
+      "test": "python_p03"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "e3e6adbab5a80b473e8c6ed87b7a42075d6b56d5207b2442308e54d0ee4be587",
+      "status": "PASS",
+      "test": "test_v25_rc1_ui.cjs"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "30122debf8362ba2755139b52b70ceaf2412add47181714335f5ca5f049e7fbc",
+      "status": "PASS",
+      "test": "test_v26_ui.cjs"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "736b1df6622ee414cc0c025e7835b9953a98dcead935fde9677c2ce153287b78",
+      "status": "PASS",
+      "test": "test_v261_ui.cjs"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "8c9ef783fafed660e71d7ed684b61073440549d6f88a627487bbf2bc1ee5e32b",
+      "status": "PASS",
+      "test": "test_v3_ui.cjs"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "58130f4774af5e03927bc863261986844cae7537f16608410ed305ce2e8efed2",
+      "status": "PASS",
+      "test": "test_v31_chain_selection.cjs"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "012c2a56e11209da0f0ef3ac91d997d94c11379f3e22a922b6a0f55a2b288649",
+      "status": "PASS",
+      "test": "english_boundary"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "status": "PASS",
+      "test": "app_syntax"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "status": "PASS",
+      "test": "config_syntax"
+    }
+  ]
+}

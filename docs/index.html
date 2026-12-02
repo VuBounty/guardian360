@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14121f">
-<meta name="description" content="GUARDIAN 360 — read-only, evidence-first blockchain wallet security console. No wallet connection required for scanning.">
+<meta name="description" content="GUARDIAN 360 — read-only, evidence-first wallet and contract intelligence. No wallet connection required for scanning.">
 <title>GUARDIAN 360 — Universal Blockchain Intelligence</title>
 <link rel="stylesheet" href="styles.css?v=261live">
 <link rel="stylesheet" href="visual_v26.css?v=261live">
 <link rel="stylesheet" href="premium_v26.css?v=262live">
-<link rel="stylesheet" href="universal_v3.css?v=3dev1">
-<script src="config.js?v=261live" defer></script>
-<script src="app.js?v=261live" defer></script>
+<link rel="stylesheet" href="universal_v3.css?v=32rc2-4ef0cf3">
+<script src="config.js?v=32rc2-4ef0cf3" defer></script>
+<script src="app.js?v=32rc2-4ef0cf3" defer></script>
 <!-- Transaction-capable revoke.js is NEVER loaded in this read-only V2.6 live read-only. -->
 
 <script src="readability.js?v=261live" defer></script>
@@ -19,7 +19,7 @@
 <body>
 <div class="topline" aria-hidden="true"></div>
 <aside class="g360-sidebar" aria-label="Workspace navigation">
-  <a href="#top" class="side-brand" aria-label="Guardian 360 home"><span class="side-emblem" aria-hidden="true">G<span>◇</span></span><span><strong>Guardian<span>360</span></strong><small>WALLET INTELLIGENCE</small></span></a>
+  <a href="#top" class="side-brand" aria-label="Guardian 360 home"><span class="side-emblem" aria-hidden="true">G<span>◇</span></span><span><strong>Guardian<span>360</span></strong><small>WALLET &amp; CONTRACT</small></span></a>
   <div class="side-group-label">WORKSPACE</div>
   <nav class="side-nav" aria-label="Workspace sections">
     <a href="#scanForm" class="side-link" data-side-nav="scan"><span class="side-icon" aria-hidden="true">⌕</span>New security scan</a>
@@ -30,7 +30,7 @@
   </nav>
   <div class="side-group-label">SECURITY CONTROLS</div>
   <div class="sidebar-note"><span class="note-led"></span><strong>Read-only by design</strong><small>No wallet connection or transaction signing in this public candidate.</small></div>
-  <div class="side-footer">GUARDIAN 360 <span>V2.6.1</span><small>LIVE READ-ONLY SCANNER</small></div>
+  <div class="side-footer">GUARDIAN 360 <span>V3.2</span><small>LIVE READ-ONLY SCANNER</small></div>
 </aside>
 <div id="translatePanel" class="translation-panel" role="dialog" aria-label="Language and translation guidance" hidden>
 <strong>LANGUAGE / TRANSLATION</strong>
@@ -64,26 +64,27 @@
     <div><span class="fieldlabel">SCAN COMMAND</span><button type="submit" id="scanButton" class="button button-primary run"><span id="scanButtonText">EXPLORE  ↗</span></button></div>
   </div>
   <div id="error" class="error" role="alert" aria-live="assertive"></div>
-  <div class="commandfoot"><span><b>ZERO TRUST:</b> public wallet addresses only; MetaMask is not connected during scans</span><span id="scanHint">WAITING FOR INPUT // BSC SELECTED</span></div>
+  <div class="commandfoot"><span id="walletHint"><b>ZERO TRUST:</b> public wallet addresses only; MetaMask is not connected during scans</span><span id="scanHint">WAITING FOR INPUT // BSC SELECTED</span></div>
 </form>
 <section id="busyPanel" class="panel busy-panel" hidden role="status" aria-live="polite"><span class="loader" aria-hidden="true"></span><div><strong>LIVE SCAN IN PROGRESS</strong><p>Querying selected networks. Indexers may be incomplete or unavailable.</p></div></section>
-<section id="report" class="report" aria-label="Wallet scan results" hidden>
+<section id="report" class="report" aria-label="Wallet and contract scan results" hidden>
   <div class="bar"><div><div class="eyebrow">YOUR SCAN REPORT <span> / </span> <span id="auditScope">-</span></div><div class="micro report-wallet" id="auditAddress"></div></div><div class="toolbar"><button type="button" class="button button-small button-quiet" id="exportJSON">↓ EXPORT JSON</button><button type="button" class="button button-small button-quiet" id="scrollTop">↑ TOP</button></div></div>
   <div id="stats" class="stats"></div>
   <section id="v3PlainAnswers" class="v3-answers" hidden aria-label="Simple results explained"></section>
   <div id="networkCoverage" class="network-strip" aria-label="Network discovery coverage"></div>
   <div class="audit">
     <section class="panel detail">
-      <div class="detailhead"><div><div class="paneltitle">Asset intelligence</div><div class="micro" id="workspaceDesc">No scan completed.</div></div><label class="viewfilter" for="resultChain">VIEW CHAIN <select id="resultChain" aria-label="View results by blockchain"></select></label></div>
+      <div class="detailhead"><div><div class="paneltitle" id="workspaceTitle">Asset intelligence</div><div class="micro" id="workspaceDesc">No scan completed.</div></div><label class="viewfilter" for="resultChain">VIEW CHAIN <select id="resultChain" aria-label="View results by blockchain"></select></label></div>
       <div class="tabbar" id="tabbar" role="tablist" aria-label="Audit result tabs">
-        <button type="button" class="tab" role="tab" data-tab="assets" aria-selected="true">All assets</button>
-        <button type="button" class="tab" role="tab" data-tab="approvals" aria-selected="false">Permissions</button>
-        <button type="button" class="tab" role="tab" data-tab="overview" aria-selected="false">Risk insights</button>
-        <button type="button" class="tab" role="tab" data-tab="delegation" aria-selected="false">Delegation</button>
-        <button type="button" class="tab" role="tab" data-tab="evidence" aria-selected="false">Data coverage</button>
-        <button type="button" class="tab" role="tab" data-tab="revoke" aria-selected="false">Revoke · locked</button>
+        <button type="button" class="tab" role="tab" id="result-tab-contract" aria-controls="tabcontent" tabindex="-1" data-tab="contract" aria-selected="false">Contract X-Ray</button>
+        <button type="button" class="tab" role="tab" id="result-tab-assets" aria-controls="tabcontent" tabindex="0" data-tab="assets" aria-selected="true">All assets</button>
+        <button type="button" class="tab" role="tab" id="result-tab-approvals" aria-controls="tabcontent" tabindex="-1" data-tab="approvals" aria-selected="false">Permissions</button>
+        <button type="button" class="tab" role="tab" id="result-tab-overview" aria-controls="tabcontent" tabindex="-1" data-tab="overview" aria-selected="false">Risk insights</button>
+        <button type="button" class="tab" role="tab" id="result-tab-delegation" aria-controls="tabcontent" tabindex="-1" data-tab="delegation" aria-selected="false">Delegation</button>
+        <button type="button" class="tab" role="tab" id="result-tab-evidence" aria-controls="tabcontent" tabindex="-1" data-tab="evidence" aria-selected="false">Data coverage</button>
+        <button type="button" class="tab" role="tab" id="result-tab-revoke" aria-controls="tabcontent" tabindex="-1" data-tab="revoke" aria-selected="false">Revoke · locked</button>
       </div>
-      <div id="tabcontent" class="tabcontent" role="tabpanel" aria-live="polite"></div>
+      <div id="tabcontent" class="tabcontent" role="tabpanel" aria-labelledby="result-tab-assets" aria-live="polite"></div>
     </section>
     <details class="audit-technical"><summary>FORENSIC — evidence details, source trace and independent comparisons</summary><aside class="aside">
       <section class="panel aside-panel"><div class="eyebrow">[ SYSTEM TRACE / LIVE RESPONSE ]</div><div id="auditLog" class="terminal" aria-live="polite"></div><div class="separate"></div><p class="micro">Browser-side status and scan-scope log; not a trace of individual RPC calls.</p></section>
@@ -103,7 +104,7 @@
 <section class="afterword panel"><div class="eyebrow">ZERO TRUST / OPERATING PRINCIPLES</div><div class="principles"><div><strong>01 / DETECT</strong><p>Separate verified findings from suspicion.</p></div><div><strong>02 / VERIFY</strong><p>Zero approvals discovered does not prove none exist.</p></div><div><strong>03 / PROTECT</strong><p>No signatures or access to funds during scanning.</p></div></div></section>
 </main>
 <footer class="wrap summaryfoot" aria-label="Legal and technical footer">
- <span class="footer-left">GUARDIAN_360 · V3 FOUNDATION CANDIDATE · READ-ONLY · COVERAGE MAY BE PARTIAL</span>
+ <span class="footer-left">GUARDIAN_360 · V3.2 CONTRACT X-RAY FOUNDATION · READ-ONLY · COVERAGE MAY BE PARTIAL</span>
  <span class="footer-copyright" translate="no">© 2026 @SpaceAIFinance. All rights reserved.</span>
  <span class="footer-right">READ ONLY / EVIDENCE FIRST / NEVER OVERCLAIM</span>
 </footer>

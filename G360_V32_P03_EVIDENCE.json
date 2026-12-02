@@ -1,0 +1,101 @@
+{
+  "baseline": "a369eb964030c8aa28957f8a72a7072c43817d33",
+  "branch": "feat/v32-contract-xray-foundation",
+  "design_deviation": "No number fallback, native balance decoupling or global evidence schema change. Contract-specific evidence is nested under contract_xray. Premium UI and live RPC pending.",
+  "documented_ui_assertions": 58,
+  "files": {
+    "backend/contract_evidence_v32.py": "110cc23f8ef0869a760051fca462b153640ba7dc08949cd887a91b170dfa5102",
+    "backend/contract_xray_v32.py": "52eefd36057f2208a38322dd660cef58530d4ffa844793bddf5165bbe4503454",
+    "qa/test_v32_p02b_resolver.py": "a481a931503347a5514f786c51b23b5af5dc9658fd955f662bd161ea4f2e4d5e",
+    "qa/test_v32_p03_authority.py": "5af37a95260e325cef8b1645ff9b8dbab12134c6c101fe15409ca9a761eb2f58"
+  },
+  "fresh_visual_acceptance": "NOT_RUN",
+  "generated_utc": "2026-11-30T09:26:54.060107+00:00",
+  "legacy_browser_readability": "PREVIOUS_FAIL_NOT_RERUN",
+  "live_rpc": "NOT_RUN",
+  "new_tests": 27,
+  "next_action": "P04: premium Contract X-Ray UI with SIMPLE, ADVANCED and FORENSIC presentation; retain wallet views, explicit uncertainty, accessibility and responsive visual testing. No release or production changes.",
+  "node": "v22.14.0",
+  "owner_acceptance_record": "reports/p08-acceptance/P08-4u6roaff",
+  "prior_evidence_sha256": "431f2b6cfef9543a4ce3610f6b87fa7bf801edf18cabc1a434dab368c88b906d",
+  "production": "NOT_RECHECKED",
+  "python": "3.14.8",
+  "regression_count": 312,
+  "scope": "Bounded owner() return and admin slot observations; additive per-chain evidence projection with claim IDs, dependencies, source, block, uncertainty and root comparison. Owner call consumes existing 12-call and 5-second resolver budgets. Effective authority, control and renunciation remain UNKNOWN. No independent corroboration. Existing P02b fixtures extended for fixed owner selector and integration; assertions preserved.",
+  "spec_sha256": "d83977775bbad6de02c91e3eebe27c0e44f56048a319107a830d195d2576b919",
+  "status": "P03_OFFLINE_TEST_PASS",
+  "tests": [
+    {
+      "exit_code": 0,
+      "log_sha256": "9f627051467eaf1ba698f9f9dc82330cb254844af23d2e0d3c7af45e2f582e71",
+      "status": "PASS",
+      "test": "python_regression"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "2d8b61c3ca77b577947848780c63d6041dcc37d2dc1dc8c8b59086ff3cae6010",
+      "status": "PASS",
+      "test": "python_p02a"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "01063c1d00cff315da81cf3e7509984f48135be210d47a9d5c14655cee8299ea",
+      "status": "PASS",
+      "test": "python_p02b"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "3cfde80134fd047b4046b0ec47eaef36e88faee7f659c3160f33a22e80f84b73",
+      "status": "PASS",
+      "test": "python_p03"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "e3e6adbab5a80b473e8c6ed87b7a42075d6b56d5207b2442308e54d0ee4be587",
+      "status": "PASS",
+      "test": "test_v25_rc1_ui.cjs"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "30122debf8362ba2755139b52b70ceaf2412add47181714335f5ca5f049e7fbc",
+      "status": "PASS",
+      "test": "test_v26_ui.cjs"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "736b1df6622ee414cc0c025e7835b9953a98dcead935fde9677c2ce153287b78",
+      "status": "PASS",
+      "test": "test_v261_ui.cjs"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "8c9ef783fafed660e71d7ed684b61073440549d6f88a627487bbf2bc1ee5e32b",
+      "status": "PASS",
+      "test": "test_v3_ui.cjs"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "58130f4774af5e03927bc863261986844cae7537f16608410ed305ce2e8efed2",
+      "status": "PASS",
+      "test": "test_v31_chain_selection.cjs"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "012c2a56e11209da0f0ef3ac91d997d94c11379f3e22a922b6a0f55a2b288649",
+      "status": "PASS",
+      "test": "english_boundary"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "status": "PASS",
+      "test": "app_syntax"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "status": "PASS",
+      "test": "config_syntax"
+    }
+  ]
+}

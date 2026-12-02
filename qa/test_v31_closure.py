@@ -47,7 +47,8 @@ def test_nft_parsing_no_filters_no_price(monkeypatch):
         assert req.url.host == 'avax-mainnet.g.alchemy.com'
         assert req.url.path.endswith('/getNFTsForOwner')
         assert 'excludeFilters' not in str(req.url)
-        assert req.url.params['withMetadata'] == 'false'
+        assert req.url.params['withMetadata'] == 'true'
+        assert req.url.params['tokenUriTimeoutInMs'] == '0'
         return httpx.Response(200, json={'ownedNfts':[
             {'contract':{'address':NFT,'tokenType':'ERC721'}, 'tokenId':'0x05', 'balance':'1'},
             {'contract':{'address':TOKEN,'tokenType':'ERC1155'}, 'tokenId':'23','balance':'7'},
@@ -176,8 +177,8 @@ def test_ui_alchemy_next_page_clickable_and_no_price_trust():
     assert "usd_value:null,trusted_usd_eligible:false" in script
     assert "status:nftStatus" in script
     assert "disputed?'0 — disputed indexer report'" in script
-    assert "window.GUARDIAN_REQUIRED_RELEASE_ID = 'V31_PUBLIC_BETA_314b43e';" in (ROOT/'docs/config.js').read_text()
-    assert (ROOT/'backend/release_id.txt').read_text().strip() == 'V31_PUBLIC_BETA_314b43e'
+    assert "window.GUARDIAN_REQUIRED_RELEASE_ID = 'V32_PUBLIC_BETA_RC2_4ef0cf3';" in (ROOT/'docs/config.js').read_text()
+    assert (ROOT/'backend/release_id.txt').read_text().strip() == 'V32_PUBLIC_BETA_RC2_4ef0cf3'
 
 
 def test_public_nft_is_not_auto_valued():

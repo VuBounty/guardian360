@@ -216,12 +216,60 @@ function buildDelegations(chains){let out=heading('ACCOUNT DELEGATION / EIP-7702
  out+=explainer('TRUST BOUNDARY /','A documented MetaMask delegate is not evidence of compromise; delegated capabilities have not been fully audited.');return out;}
 function buildEvidence(chains){let out=heading('DATA COVERAGE / SOURCE LEDGER','Report only successfully retrieved sources. Coverage can vary by network.');
  for(const c of chains){const q=c.quality||{};const v=c.coverage||{};out+=`<div class="section-mark">${h(displayName(c.chain))} / BLOCK #${h(c.block??'N/A')} ${label(q.status||'UNKNOWN','warn')}</div>`;
- const fields=[['RPC live',v.rpc],['Token indexer',v.token_index],['Tx indexer',v.transactions],['USD quotes',v.usd_prices],['Event logs / ERC-20',v.approval_event_logs?.status],['NFT operators',v.nft_operator_event_logs?.status],['Permit2 events',v.permit2_internal?.status],['Approval completeness',v.approvals_completeness],['Allowance probes completed',v.allowances_checked],['Allowance probe errors',v.allowance_probe_errors?.count],['Inventory continuation', (v.inventory_sources||[]).map(x=>`${x.name}: ${x.state} / ${x.pages_fetched??'?'} page(s)`).join(' | ')]];
+ const fields=[['RPC live',v.rpc],['Token indexer',v.token_index],['Tx indexer',v.transactions],['USD quotes',v.usd_prices],['Event logs / ERC-20',v.approval_event_logs?.status],['NFT operators',v.nft_operator_event_logs?.status],['Permit2 events',v.permit2_internal?.status],['Approval completeness',v.approvals_completeness],['Allowance probes completed',v.allowances_checked],['Allowance probe errors',v.allowance_probe_errors?.count],['Inventory continuation', (v.inventory_sources||[]).map(x=>`${x.name}: ${x.state} / ${x.pages_fetched??'?'} page(s)${x.truncated_reason?' / '+x.truncated_reason:''}`).join(' | ')]];
  for(const [name,val] of fields)out+=`<div class="evidence-line"><span>${h(name)}</span><code>${h(val??'UNAVAILABLE')}</code></div>`;
  if(q.unresolved?.length)out+=`<details class="details"><summary>SHOW ${q.unresolved.length} UNCOVERED LIMITS</summary><div class="mono-wrap">${q.unresolved.map(v=>`<div>• ${h(v)}</div>`).join('')}</div></details>`;
  }out+=explainer('EVIDENCE POLICY /','A wallet address cannot reveal spyware installed on a device. Complete historical approval coverage has not been established.');return out;}
-function renderTab(){if(!state.report)return;const chains=activeChains();let out='';switch(state.view){case'overview':out=buildOverview(chains);break;case'assets':out=buildAssets(chains);break;case'approvals':out=buildApprovals(chains);break;case'revoke':out=empty('REVOKE DISABLED IN PUBLIC','No wallet connection, transaction signing or broadcast is available in this build. Testnet plans are evaluated separately and never run in the browser.');break;case'delegation':out=buildDelegations(chains);break;default:out=buildEvidence(chains);} $id('tabcontent').innerHTML=out;
- $$('[data-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===state.view)));
+// P04: contract view is additive; never infer effective authority from observations.
+const xrayList = value => Array.isArray(value) ? value.filter(v=>v && typeof v==='object').slice(0,100) : [];
+const xrayText = value => typeof value==='string' ? value.slice(0,4000) : typeof value==='number' && Number.isFinite(value) ? String(value) : typeof value==='boolean' ? String(value) : 'Not available';
+const xrayPretty = value => xrayText(value).replace(/_/g,' ').toLowerCase();
+const xrayIdentity = c => ({CONTRACT_CODE_PRESENT:'Contract code observed',EIP7702_DELEGATION:'Account delegation observed',NO_CODE_AT_BLOCK:'No code observed'})[c.subject_intelligence?.state] || 'Subject not established';
+const xrayDetected = c => ['CONTRACT_CODE_PRESENT','EIP7702_DELEGATION'].includes(c.subject_intelligence?.state);
+function xrayData(c){
+ const x=c.contract_xray;
+ return x && x.schema==='guardian360.contract_xray.v1' && Number(x.chain_id)===byKey[c.chain]?.id && walletPattern.test(x.subject_address||'') && x.subject_address.toLowerCase()===state.report.address.toLowerCase() ? x : null;
+}
+function xrayStatus(v){const known=['VERIFIED','SUPPORTED','INFERRED','SUSPECTED','CONFLICTING','UNKNOWN','UNAVAILABLE'];return `<span class="xray-status">${h(known.includes(v)?v:'UNKNOWN')}</span>`;}
+function xrayField(title,value){return `<div class="xray-field"><dt>${h(title)}</dt><dd>${h(xrayText(value))}</dd></div>`;}
+function xrayObservation(value){
+ // Structured values remain text. No external HTML, URLs or executable markup.
+ if(value===undefined||value===null)return 'Not available';
+ try{return JSON.stringify(value,null,2).slice(0,16000);}catch{return 'Not available';}
+}
+function xrayClaim(c){return `<article class="xray-claim"><header><strong>${h(xrayPretty(c.kind))}</strong>${xrayStatus(c.status)}</header><p>${h(xrayText(c.interpretation))}</p><dl>${xrayField('Method',c.method)}${xrayField('Source',c.source)}${xrayField('Chain ID',c.chain_id)}${xrayField('Subject',c.subject_address)}${xrayField('Block',c.block_number)}${xrayField('Block hash',c.block_hash)}${xrayField('Observed UTC',c.observed_utc)}${xrayField('Claim ID',c.claim_id)}</dl><p class="xray-label">Observation</p><pre>${h(xrayObservation(c.observation))}</pre><p class="xray-label">Dependencies</p><pre>${h(xrayObservation(c.dependencies))}</pre><p>${h((Array.isArray(c.limitations)?c.limitations:[]).map(xrayText).join(' '))}</p></article>`;}
+function xrayCard(c){
+ const x=xrayData(c),identity=xrayIdentity(c), detected=xrayDetected(c);
+ let details='';
+ if(!x || x.resolution_state==='UNAVAILABLE' || !x.contract_evidence){
+  details=`<p class="xray-copy">${detected?'Contract X-Ray details unavailable. Identity is a prior observation; effective control remains unknown.':identity==='No code observed'?'No runtime code was observed at the scanned block. This does not establish account ownership or rule out precompiles.':'The subject could not be established in this scan. Review network coverage.'}</p>`;
+  if(x?.stop_reason)details+=`<p class="xray-note">Reason: ${h(xrayPretty(x.stop_reason))}</p>`;
+ }else{
+  const claims=xrayList(x.contract_evidence.claims),edges=xrayList(x.edges),nodes=xrayList(x.nodes),slots=xrayList(x.storage_observations);
+  const conflict=x.resolution_state==='CONFLICTING'||x.snapshot?.consistency==='CONFLICTING';
+  const coherent=x.snapshot?.consistency==='HASH_MATCH_BEFORE_AFTER_SINGLE_SOURCE'&&!conflict;
+  const owner=x.owner_observation, admin=slots.find(s=>s.slot==='admin');
+  const hint=(o)=>coherent&&o?.evidence_status==='SUPPORTED'&&walletPattern.test(o.value_address||'')?( /^0x0{40}$/i.test(o.value_address)?'Zero address returned':o.value_address):'Not established';
+  details=`<div class="xray-summary"><div><span>Code path</span><strong>${conflict?'Conflicting observations':!coherent?'Snapshot not confirmed':edges.length?'Bounded path observed':'No supported path established'}</strong></div><div><span>Effective authority</span><strong>Effective control is unknown</strong></div></div><p class="xray-copy">${conflict?'Observations conflict. Do not rely on this path or authority hints.':'Code and getter observations do not prove what the contract can do, who controls it, or whether it is safe.'}</p><p class="xray-note">Next: review the observations below and independently verify control, upgrade and trading restrictions before investing.</p>`;
+  if(coherent && (hint(owner)!=='Not established'||hint(admin)!=='Not established'))details+=`<p class="xray-note">${hint(owner)!=='Not established'?'Owner getter response observed. ':''}${hint(admin)!=='Not established'?'Admin slot address observed. ':''}These are observations, not proof of control.</p>`;
+  details+=`<details class="xray-detail"><summary><span>ADVANCED</span> Code path &amp; authority observations</summary><div class="xray-body"><dl>${xrayField('Resolution',x.resolution_state)}${xrayField('Stop reason',x.stop_reason)}${xrayField('Snapshot consistency',x.snapshot?.consistency)}${xrayField('Owner getter return',hint(owner))}${xrayField('Admin slot hint',hint(admin))}</dl><p class="xray-note">Owner and admin can be different roles. Zero does not prove renunciation or immutability. No effective authority is verified.</p><h4>Observed code relationships</h4>${nodes.length?nodes.map(n=>`<div class="xray-node">${xrayStatus(n.evidence_status)}<dl>${xrayField('Code address',n.code_address)}${xrayField('Storage context candidate',n.storage_address)}${xrayField('Code state',n.code_state)}${xrayField('SHA-256 fingerprint',n.bytecode_sha256)}</dl></div>`).join(''):'<p>No code nodes available.</p>'}${edges.map(e=>`<div class="xray-node">${xrayStatus(e.evidence_status)}<dl>${xrayField('Relationship',e.kind)}${xrayField('From code',e.from_code_address)}${xrayField('To code',e.to_code_address)}${xrayField('Storage context candidate',e.storage_address)}${xrayField('Target code status',e.target_code_status)}</dl></div>`).join('')}<p class="xray-note">Storage context is a candidate, not a verified execution trace.</p></div></details>`;
+  details+=`<details class="xray-detail"><summary><span>FORENSIC</span> Source, snapshot &amp; claim evidence</summary><div class="xray-body"><dl>${xrayField('Chain ID',x.chain_id)}${xrayField('Block number',x.snapshot?.block_number)}${xrayField('Block hash',x.snapshot?.block_hash)}${xrayField('Snapshot method',x.snapshot?.method)}${xrayField('Observed UTC',x.observed_utc)}${xrayField('Source',x.source)}${xrayField('Independent corroboration','Not established')}${xrayField('Additional logical RPC calls',x.budget?.logical_calls)}</dl><p class="xray-note">${h((Array.isArray(x.limitations)?x.limitations:[]).map(xrayText).join(' '))} Scope is bounded. No finality or independent corroboration is established.</p>${claims.length?claims.map(xrayClaim).join(''):'<p>No claim evidence available.</p>'}</div></details>`;
+ }
+ return `<article class="xray-card"><div class="xray-card-head"><h3>${h(displayName(c.chain))}</h3><span>${h(identity)}</span></div>${details}</article>`;
+}
+function buildContract(chains){
+ const ordered=[...chains].sort((a,b)=>Number(xrayDetected(b))-Number(xrayDetected(a)));
+ return `<section class="xray" aria-label="Contract X-Ray results"><div class="xray-intro"><span class="xray-kicker">CONTRACT INTELLIGENCE / SIMPLE</span><h2>Understand what you invest in.</h2><p>Initial-scan code and authority observations by network. This is a bounded, single-source analysis, not a security audit or a trading simulation.</p><p class="xray-note">Use All assets to return to Wallet Intelligence. The same address can have different code on different networks.</p></div>${ordered.length?ordered.map(xrayCard).join(''):empty('NO NETWORK RESULTS','Select a scanned network.')}</section>`;
+}
+
+function renderTab(){if(!state.report)return;const chains=activeChains();let out='';switch(state.view){case'contract':out=buildContract(chains);break;case'overview':out=buildOverview(chains);break;case'assets':out=buildAssets(chains);break;case'approvals':out=buildApprovals(chains);break;case'revoke':out=empty('REVOKE DISABLED IN PUBLIC','No wallet connection, transaction signing or broadcast is available in this build. Testnet plans are evaluated separately and never run in the browser.');break;case'delegation':out=buildDelegations(chains);break;default:out=buildEvidence(chains);} $id('tabcontent').innerHTML=out;
+ const contract=state.view==='contract';
+ document.body.classList.toggle('contract-view',contract);
+ $id('stats').hidden=contract;$id('networkCoverage').hidden=contract;
+ const answers=$id('v3PlainAnswers');answers.hidden=contract||!state.report.intelligence_v3?.simple;
+ $id('workspaceTitle').textContent=contract?'Contract X-Ray':'Asset intelligence';
+ $$('[data-tab]').forEach(b=>{const selected=b.dataset.tab===state.view;b.setAttribute('aria-selected',String(selected));b.setAttribute('tabindex',selected?'0':'-1');});
+ $id('tabcontent').setAttribute('aria-labelledby','result-tab-'+state.view);
 }
 function refreshBenchmarks(){const el=$id('referenceLinks');el.innerHTML=anchor('DeBank / portfolio',`https://debank.com/profile/${state.report.address}`);
  for(const c of activeChains())el.innerHTML+=anchor(`Revoke.cash / ${displayName(c.chain)}`,revokeURL(state.report.address, c.chain));
@@ -235,13 +283,13 @@ function render(){if(!state.report)return;const rs=activeChains();refreshSummary
 function populateResultFilter(){const sel=$id('resultChain');sel.replaceChildren();for(const c of [{key:'all',name:'ALL SCANNED NETWORKS'},...state.report.chains.map(c=>({key:c.chain,name:displayName(c.chain)}))]){const o=document.createElement('option');o.value=c.key;o.textContent=c.name;sel.appendChild(o);}sel.value='all';}
 async function scan(event){event.preventDefault();if(window.GUARDIAN_PUBLIC_PREVIEW){announce('Live exploration unavailable: release pin is not verified.');return;}if(state.busy)return;if(!state.backendOK){announce('Read-only API is not available or release pin has not been verified. No scan was performed.');return;}const address=$id('wallet').value.trim();const chains=supported().filter(c=>chosen.has(c.key)).map(c=>c.key); // Respect user-selected scan scope; all five remain the initial default
  announce('');if(!walletPattern.test(address)){announce('ERROR 0x01: Wallet address must be 0x followed by 40 hexadecimal characters.');return;}if(!chains.length){announce('No supported networks available.');return;}
- state.report=null;$id('report').hidden=true;$id('report').classList.remove('active');state.scanLog=[];
+ state.report=null;document.body.classList.remove('contract-view');$id('report').hidden=true;$id('report').classList.remove('active');state.scanLog=[];
  log('INIT_FORENSIC_READONLY_ENGINE');log('TARGET_VALIDATED');log('SCOPE = '+chains.join(',').toUpperCase());setBusy(true);
  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),180000);
  try{const resp=await fetch(API+'/api/scan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({address,chains}),signal:controller.signal});
   if(!resp.ok){let message='';try{const err=await resp.json();if(typeof err.detail==='string')message=' — '+err.detail.slice(0,150);}catch{}throw new Error(`HTTP ${resp.status}${message}`);}
   const data=await resp.json();if(!data||!Array.isArray(data.chains)||data.chains.length!==chains.length||data.chains.some(c=>!chains.includes(c.chain))||!walletPattern.test(data.address||'')||data.address.toLowerCase()!==address.toLowerCase()||data.intelligence_v3?.schema!=='guardian360.evidence.v3.0.dev1')throw new Error('Backend response mismatch or missing V3 evidence');
-  state.report=data;state.view='assets';state.resultChain='all';state.assetFilter='all';state.assetQuery='';state.assetPageSize=60;state.additionalDiscovered=0;populateResultFilter();
+  state.report=data;state.view=data.chains.some(xrayDetected)?'contract':'assets';state.resultChain='all';state.assetFilter='all';state.assetQuery='';state.assetPageSize=60;state.additionalDiscovered=0;populateResultFilter();
   for(const c of data.chains){log(`${c.chain.toUpperCase()} RPC ${c.native_status==='verified'?'OK':'UNVERIFIED'}`,c.native_status==='verified'?'ok':'warn');if(c.quality?.status!=='complete')log(`${c.chain.toUpperCase()} DATA COVERAGE INCOMPLETE`,'warn');}
   log('NO SAFETY CLEARANCE / EVIDENCE INCOMPLETE','warn');log('REPORT_READY','ok');
   if(window.GuardianAnalytics)window.GuardianAnalytics.event('scan_complete');
@@ -260,6 +308,7 @@ async function scan(event){event.preventDefault();if(window.GUARDIAN_PUBLIC_PREV
 $id('scanForm').addEventListener('submit',scan);
 $id('resultChain').addEventListener('change',e=>{state.resultChain=e.target.value;state.assetPageSize=60;render();});
 $id('tabbar').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;state.view=b.dataset.tab;renderTab();renderSidebar();});
+$id('tabbar').addEventListener('keydown',e=>{const tabs=$$('[data-tab]');const i=tabs.indexOf(e.target);if(i<0)return;const next=({ArrowRight:(i+1)%tabs.length,ArrowLeft:(i+tabs.length-1)%tabs.length,Home:0,End:tabs.length-1})[e.key];if(next===undefined)return;e.preventDefault();state.view=tabs[next].dataset.tab;renderTab();renderSidebar();tabs[next].focus();});
 $$('[data-sidebar-tab]').forEach(b=>b.addEventListener('click',()=>{if(!state.report){$id('wallet').focus();$id('scanForm').scrollIntoView({behavior:'smooth'});return;}state.view=b.dataset.sidebarTab;renderTab();renderSidebar();$id('report').scrollIntoView({behavior:'smooth',block:'start'});}));
 $id('networkCoverage').addEventListener('click',e=>{const b=e.target.closest('[data-coverage-chain]');if(!b||!state.report)return;state.resultChain=b.dataset.coverageChain;$id('resultChain').value=state.resultChain;state.assetPageSize=60;render();});
 $id('tabcontent').addEventListener('change',e=>{if(e.target.id==='assetFilter'){state.assetFilter=e.target.value;state.assetPageSize=60;renderTab();}});
@@ -276,7 +325,8 @@ $id('tabcontent').addEventListener('click',async e=>{
  if(!button||!state.report||state.inventoryBusy||!state.backendOK)return;
  const chain=String(button.dataset.chain||''),source=String(button.dataset.source||'');
  if(!byKey[chain]?.enabled||!['blockscout-compatible','blockscout-nft','moralis','alchemy','alchemy-nft'].includes(source))return;
- const reportChain=state.report.chains.find(x=>x.chain===chain);
+ const scanReport=state.report;
+ const reportChain=scanReport.chains.find(x=>x.chain===chain);
  const record=(reportChain?.coverage?.inventory_sources||[]).find(x=>x.name===source);
  if(!record?.next_page_params||record.state!=='partial')return;
  state.inventoryBusy=true;button.disabled=true;button.textContent='FETCHING NEXT INDEXER PAGE…';
@@ -288,6 +338,7 @@ $id('tabcontent').addEventListener('click',async e=>{
    signal:controller.signal});
   if(!response.ok)throw new Error(`HTTP ${response.status} — indexer page unavailable`);
   const payload=await response.json();
+  if(state.report!==scanReport)return; // Never attach a prior scan continuation to the new report.
   if(payload.chain!==chain||payload.source!==source||!Array.isArray(payload.tokens)||payload.revoke_enabled!==false||payload.global_completeness!=='NOT_ESTABLISHED')throw new Error('Unexpected indexer response');
   const known=new Set((reportChain.tokens||[]).map(t=>String(t.contract||'').toLowerCase()));
   let added=0;
@@ -309,6 +360,7 @@ $id('tabcontent').addEventListener('click',async e=>{
   }
   record.next_page_params=payload.next_page_params||null;
   record.state=payload.source_pages_exhausted?'exhausted':'partial';
+  record.truncated_reason=typeof payload.truncated_reason==='string'?payload.truncated_reason.slice(0,120):null;
   record.observations=(Number(record.observations)||0)+Number(payload.fetched_records||0);
   record.pages_fetched=(Number(record.pages_fetched)||0)+1;
   reportChain.coverage.inventory_status=(reportChain.coverage.inventory_sources||[]).every(x=>x.state==='exhausted')?'SOURCE_PAGES_EXHAUSTED_NOT_GLOBAL':'PARTIAL_SOURCE_COVERAGE';
@@ -323,9 +375,9 @@ $id('tabcontent').addEventListener('click',async e=>{
   }
   log(`${chain.toUpperCase()} ${source}: ${added} NEW UNVERIFIED ASSETS`,'ok');
   announce(`${displayName(chain)}: ${added} additional token/NFT records discovered. Balances await on-chain verification; coverage may remain partial.`);
-  render();
- }catch(err){announce(`Unable to continue ${displayName(chain)} indexer: ${err.name==='AbortError'?'request timed out':err.message}. Previously scanned assets were retained.`);}
- finally{clearTimeout(timer);state.inventoryBusy=false;renderTab();}
+  if(state.view==='contract'){refreshSummary();renderCoverage();}else render();
+ }catch(err){if(state.report===scanReport)announce(`Unable to continue ${displayName(chain)} indexer: ${err.name==='AbortError'?'request timed out':err.message}. Previously scanned assets were retained.`);}
+ finally{clearTimeout(timer);state.inventoryBusy=false;if(state.report===scanReport && state.view==='assets')renderTab();}
 });
 $id('tabcontent').addEventListener('click',e=>{if(e.target.closest('[data-show-more-assets]')){state.assetPageSize+=60;renderTab();}});
 $id('scrollTop').addEventListener('click',()=>window.scrollTo({top:0,behavior:'smooth'}));

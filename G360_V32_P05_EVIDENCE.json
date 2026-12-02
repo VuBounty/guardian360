@@ -1,0 +1,215 @@
+{
+  "accessibility_full_audit": "PENDING",
+  "baseline": "a369eb964030c8aa28957f8a72a7072c43817d33",
+  "branch": "feat/v32-contract-xray-foundation",
+  "browser": {
+    "chromium": "158.0.8127.37",
+    "playwright": "1.57.0"
+  },
+  "browser_screenshot_hashes": {
+    "contract-1440.png": "0be7a43f13e5b6078464a4846887b230e3667659fee18b2ae31fd80c849307b0",
+    "contract-320.png": "fa8f749bb728023e3f500e08dcf206c7e68fa6aa4399e266d707afd9fbbc7bd4",
+    "contract-390.png": "204850ae29b1dc19925743e9dfaf134f8a26ed9d70a242c75bbebd7cef1c25a5",
+    "contract-768.png": "27e2d17aa2a79c87339e7c44938ea434f45a84184f0229bc40e21322df528423",
+    "forensic-1440.png": "43c1a8af548b713cac1b734783645d999902c7b8b0c65f0fa2fccba7dd29fca8",
+    "forensic-320.png": "0dfd17bbba804abf14cb8be9eff6a0cd9fc6238b2f8a57aa4dbd30fa46e01a45",
+    "forensic-390.png": "9fd962242521dcd64a3cff3ddb286c9da479e43274ae5fc35981eaa4ef42aead",
+    "forensic-768.png": "469fbcf6233d7aef3d457d924a068f3e81aafa44ea60b4b60c24b1b786226f83",
+    "landing-1440.png": "80f3eb7dea59241cd8b44d902c824f638e9587d9bc6276541449fe9c30b3f6bf",
+    "landing-320.png": "41056d408bbac421358ee152a3b94ca6fe8ed1170e6eb6bf3795df6645c468cc",
+    "landing-390.png": "7386f599f655878cb7df07ea25cccb068be947c0d56d71506d1e566b9135522e",
+    "landing-768.png": "caadd6b63d02c17a092a8de880dbd4d9a7624b8929979413604a4ce3093897ab",
+    "overview-1440.png": "aff79c69250a8c95a0a783ced5f77e4bc20e95c230823b54ddeb457dea45aac7",
+    "overview-320.png": "abc247b3ac750567363d5d0d2811978ed79a8368402ec207233d6ae71912ac96",
+    "overview-390.png": "42d2340b230cb03447fdfc4abcf1f38904bf2c8fa481df3e160960fe3223d60c",
+    "overview-768.png": "64bd23cd0ada042c58e5b5725ed4421e0bd53eef9aef9adaf7100fb2ca35bdb3",
+    "wallet-1440.png": "a84fd348215ab0453d87b3b36c7cc334968b4ff8f790a8a808ebb69f71279ebb",
+    "wallet-320.png": "e223a61d802e1f337fd07acd66fcbfbbf166d351e1da34ac8538b4052d7c31d1",
+    "wallet-390.png": "e1bad21dc4283d9f2b4ddfeebefaa8fd807bbd93da7aecb27bb8fde52a3e3222",
+    "wallet-768.png": "fb78f1d5b4ecaa2df50e9ff9856775afaeccd62e1aa5b142a3a3cac1ab5e7668"
+  },
+  "comprehension_5_10_30": "PENDING",
+  "documented_ui_assertions_expected": 58,
+  "files": {
+    "backend/main.py": "9f8f1cb07c45f1e2a8c0369268d711504768f4119c85d48fff3cf0c8d032bf52",
+    "qa/live_v32_p05_probe.py": "dbf1a7781a5445ebdb353bd5755f402a8ba9da420177dde7a0b312d56d2b704e",
+    "qa/test_v32_p05_integration.py": "808a017351e83fad5fa8a4cdfee5bc60839de7197b9148d8fc252eb0bc25d4cd",
+    "qa/visual_v32_p05_integration.py": "fc3158dd0ca11e21cd7077a35d0e3ea6df04d32f137a8243737e87e97de6e7e7"
+  },
+  "generated_utc": "2026-11-30T09:49:25.652317+00:00",
+  "legacy_browser_readability": "PREVIOUS_FAIL_RETAINED",
+  "live_rpc": {
+    "chains": [
+      {
+        "chain": "bsc",
+        "chain_id": 56,
+        "effective_authority": "UNKNOWN",
+        "logical_calls": 7,
+        "native_wallet_scan": "NOT_RUN",
+        "resolution_state": "PARTIAL",
+        "snapshot": {
+          "block_hash": "0xb8c871235c965e31ed5b7edfaf883783f8e16892ad79245e114f67ba50ed5b86",
+          "block_number": 136593124,
+          "consistency": "HASH_MATCH_BEFORE_AFTER_SINGLE_SOURCE",
+          "method": "EIP1898_HASH_ONLY"
+        },
+        "status": "SCOPED_HASH_RPC_PASS",
+        "stop_reason": "UNSUPPORTED_DISPATCH"
+      },
+      {
+        "chain": "ethereum",
+        "chain_id": 1,
+        "effective_authority": "UNKNOWN",
+        "logical_calls": 7,
+        "native_wallet_scan": "NOT_RUN",
+        "resolution_state": "PARTIAL",
+        "snapshot": {
+          "block_hash": "0xcfc1c6d83d4c661b43b6a3aa4d8f878e4ef6a13a52f53d9b01b0b2fcffd972c8",
+          "block_number": 26527299,
+          "consistency": "HASH_MATCH_BEFORE_AFTER_SINGLE_SOURCE",
+          "method": "EIP1898_HASH_ONLY"
+        },
+        "status": "SCOPED_HASH_RPC_PASS",
+        "stop_reason": "UNSUPPORTED_DISPATCH"
+      },
+      {
+        "chain": "base",
+        "chain_id": 8453,
+        "effective_authority": "UNKNOWN",
+        "logical_calls": 7,
+        "native_wallet_scan": "NOT_RUN",
+        "resolution_state": "PARTIAL",
+        "snapshot": {
+          "block_hash": "0xaaeabfe2fb2219dbf00935df27591ed7271ea52d78d583cb398852bf75bab64e",
+          "block_number": 64208938,
+          "consistency": "HASH_MATCH_BEFORE_AFTER_SINGLE_SOURCE",
+          "method": "EIP1898_HASH_ONLY"
+        },
+        "status": "SCOPED_HASH_RPC_PASS",
+        "stop_reason": "UNSUPPORTED_DISPATCH"
+      },
+      {
+        "chain": "arbitrum",
+        "chain_id": 42161,
+        "effective_authority": "UNKNOWN",
+        "logical_calls": 7,
+        "native_wallet_scan": "NOT_RUN",
+        "resolution_state": "PARTIAL",
+        "snapshot": {
+          "block_hash": "0x2487dc0ca9bd7e5349ac93c4339fccc1f8f33d61bfee85ab9aedf77f71770d6d",
+          "block_number": 528811105,
+          "consistency": "HASH_MATCH_BEFORE_AFTER_SINGLE_SOURCE",
+          "method": "EIP1898_HASH_ONLY"
+        },
+        "status": "SCOPED_HASH_RPC_PASS",
+        "stop_reason": "UNSUPPORTED_DISPATCH"
+      },
+      {
+        "chain": "avalanche",
+        "chain_id": 43114,
+        "effective_authority": "UNKNOWN",
+        "logical_calls": 7,
+        "native_wallet_scan": "NOT_RUN",
+        "resolution_state": "PARTIAL",
+        "snapshot": {
+          "block_hash": "0x52c39b063f0a2e31104d767a1543525663a25957fd46d249b3629d27d4c18d93",
+          "block_number": 101793426,
+          "consistency": "HASH_MATCH_BEFORE_AFTER_SINGLE_SOURCE",
+          "method": "EIP1898_HASH_ONLY"
+        },
+        "status": "SCOPED_HASH_RPC_PASS",
+        "stop_reason": "UNSUPPORTED_DISPATCH"
+      }
+    ],
+    "independent_corroboration": false,
+    "production": "NOT_RECHECKED",
+    "scope": "Default public endpoints, fixed contract positive control; not production or full wallet scan",
+    "status": "PUBLIC_RPC_COMPATIBILITY_PASS"
+  },
+  "next_action": "Review P05 evidence, confirm premium UX and live scope, freeze release candidate with unique runtime pin; explicit owner approval before remote merge or deployment.",
+  "node": "v22.14.0",
+  "owner_acceptance_record": "reports/p08-acceptance/P08-4u6roaff",
+  "owner_visual_acceptance": "PENDING",
+  "prior_evidence_sha256": "7a83aeb4a7d8826a444ab9c149394e641a397d11daa65b1acf0e695da896fb21",
+  "production": "NOT_RECHECKED",
+  "python": "3.14.8",
+  "real_device": "PENDING",
+  "regression_count_expected": 321,
+  "scope": "Native balance failure decoupled from subject scan; existing indexer-only wallet fallback retained. Public RPC probe is scoped, no full live scan; browser loopback uses fixture RPC. No block number fallback, effective authority or independent corroboration.",
+  "spec_sha256": "d83977775bbad6de02c91e3eebe27c0e44f56048a319107a830d195d2576b919",
+  "status": "P05_LOCAL_INTEGRATION_PASS",
+  "tests": [
+    {
+      "exit_code": 0,
+      "log_sha256": "acf7ef3d7794c17eb976e62c51c9e65f86c6d13dbbf1813ab7855cd3bcee787f",
+      "status": "PASS",
+      "test": "python_regression"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "640375a8ec1b8398365bd0c3f73ae434b309d8ebe670082fb258739b68429d6e",
+      "status": "PASS",
+      "test": "python_p05"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "e3e6adbab5a80b473e8c6ed87b7a42075d6b56d5207b2442308e54d0ee4be587",
+      "status": "PASS",
+      "test": "test_v25_rc1_ui.cjs"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "30122debf8362ba2755139b52b70ceaf2412add47181714335f5ca5f049e7fbc",
+      "status": "PASS",
+      "test": "test_v26_ui.cjs"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "736b1df6622ee414cc0c025e7835b9953a98dcead935fde9677c2ce153287b78",
+      "status": "PASS",
+      "test": "test_v261_ui.cjs"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "8c9ef783fafed660e71d7ed684b61073440549d6f88a627487bbf2bc1ee5e32b",
+      "status": "PASS",
+      "test": "test_v3_ui.cjs"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "58130f4774af5e03927bc863261986844cae7537f16608410ed305ce2e8efed2",
+      "status": "PASS",
+      "test": "test_v31_chain_selection.cjs"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "012c2a56e11209da0f0ef3ac91d997d94c11379f3e22a922b6a0f55a2b288649",
+      "status": "PASS",
+      "test": "english_boundary"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "status": "PASS",
+      "test": "app_syntax"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "status": "PASS",
+      "test": "config_syntax"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "c7d2731b35eb12b317d432bbdc6d5032e40104e06d60b6ee8b8d358f3f11325e",
+      "status": "PASS",
+      "test": "p04_mocked_browser"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "c2fde4b76c2f943aea3245d1e62cc13602fa3d29f8c798aa1b9eaea349fa0a40",
+      "status": "PASS",
+      "test": "p05_loopback_browser"
+    }
+  ]
+}

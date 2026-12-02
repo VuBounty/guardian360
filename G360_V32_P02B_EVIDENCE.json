@@ -1,0 +1,95 @@
+{
+  "baseline": "a369eb964030c8aa28957f8a72a7072c43817d33",
+  "branch": "feat/v32-contract-xray-foundation",
+  "design_deviation": "Fail closed when hash-object RPC unsupported; number fallback deferred. Native-balance-failure subject decoupling deferred. Full evidence projection and UI pending.",
+  "documented_ui_assertions": 58,
+  "files": {
+    "backend/contract_xray_v32.py": "8d85f353828ee9ea777a0f213050277b427ba367136a06674dfe6942436cf8cd",
+    "backend/main.py": "3bb58319000a30f52fb4580ecb9e1b620a059fb48dcf4b1bbc248125916131d5",
+    "qa/test_v32_p02a_bytecode.py": "f7638ed9704252551c1321ebe6965ab5e0dfe3eb87707361cef8a6f8455de7ab",
+    "qa/test_v32_p02b_resolver.py": "f599fee3a24e0fc87356d8a16a25e4f53a1998daf16b9360afe6b71aaa3bd6fd"
+  },
+  "fresh_visual_acceptance": "NOT_RUN",
+  "generated_utc": "2026-11-30T09:17:51.841766+00:00",
+  "legacy_browser_readability": "PREVIOUS_FAIL_NOT_RERUN",
+  "live_rpc": "NOT_RUN",
+  "new_tests": 38,
+  "next_action": "P03: authority and evidence intelligence, distinguish observed hints from effective control; retain unresolved paths and snapshot consistency. Preserve all wallet and contract regressions. No release or production changes.",
+  "node": "v22.14.0",
+  "owner_acceptance_record": "reports/p08-acceptance/P08-4u6roaff",
+  "prior_evidence_sha256": "ac57620e6dae2e7042a4f9b3a1c221bc0c3d4e7d43c264578327870bea66367e",
+  "production": "NOT_RECHECKED",
+  "python": "3.14.8",
+  "regression_count": 285,
+  "scope": "Hash-pinned, single-source bounded code observation graph; exact ERC-1167 paths, EIP-7702 target observation only, EIP-1967 slot and fixed beacon getter hints. No effective authority or general dispatch proof. Maximum 4 edges, 12 additional logical RPC calls and 5-second resolver budget per chain; no fallback to number/latest. P02a scan fixture isolates its classifier from new resolver; separate integration tests cover P02b.",
+  "spec_sha256": "d83977775bbad6de02c91e3eebe27c0e44f56048a319107a830d195d2576b919",
+  "status": "P02B_OFFLINE_TEST_PASS",
+  "tests": [
+    {
+      "exit_code": 0,
+      "log_sha256": "a9d57f64b9b99cd8c298c0ee0b96ac213297ada5b8f97f67ee8c9de7891daf8a",
+      "status": "PASS",
+      "test": "python_regression"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "4c8566f429ba5a4866d9187e6d72d6510b73fcf3bf74674f98866556d0598a74",
+      "status": "PASS",
+      "test": "python_p02a"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "f3f519df864a5c6c8f4014bb8b12aab156126b9504c5f8341d36307e5a0ad54d",
+      "status": "PASS",
+      "test": "python_p02b"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "e3e6adbab5a80b473e8c6ed87b7a42075d6b56d5207b2442308e54d0ee4be587",
+      "status": "PASS",
+      "test": "test_v25_rc1_ui.cjs"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "30122debf8362ba2755139b52b70ceaf2412add47181714335f5ca5f049e7fbc",
+      "status": "PASS",
+      "test": "test_v26_ui.cjs"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "736b1df6622ee414cc0c025e7835b9953a98dcead935fde9677c2ce153287b78",
+      "status": "PASS",
+      "test": "test_v261_ui.cjs"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "8c9ef783fafed660e71d7ed684b61073440549d6f88a627487bbf2bc1ee5e32b",
+      "status": "PASS",
+      "test": "test_v3_ui.cjs"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "58130f4774af5e03927bc863261986844cae7537f16608410ed305ce2e8efed2",
+      "status": "PASS",
+      "test": "test_v31_chain_selection.cjs"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "012c2a56e11209da0f0ef3ac91d997d94c11379f3e22a922b6a0f55a2b288649",
+      "status": "PASS",
+      "test": "english_boundary"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "status": "PASS",
+      "test": "app_syntax"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "status": "PASS",
+      "test": "config_syntax"
+    }
+  ]
+}

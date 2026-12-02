@@ -1,0 +1,396 @@
+{
+  "accessibility_full_audit": "PENDING",
+  "baseline": "a369eb964030c8aa28957f8a72a7072c43817d33",
+  "branch": "feat/v32-contract-xray-foundation",
+  "browser": {
+    "chromium": "158.0.8127.91",
+    "playwright": "1.57.0"
+  },
+  "browser_screenshot_hashes": {
+    "contract-1440.png": "0be7a43f13e5b6078464a4846887b230e3667659fee18b2ae31fd80c849307b0",
+    "contract-320.png": "fa8f749bb728023e3f500e08dcf206c7e68fa6aa4399e266d707afd9fbbc7bd4",
+    "contract-390.png": "204850ae29b1dc19925743e9dfaf134f8a26ed9d70a242c75bbebd7cef1c25a5",
+    "contract-768.png": "27e2d17aa2a79c87339e7c44938ea434f45a84184f0229bc40e21322df528423",
+    "forensic-1440.png": "ba6fcda0d29354f40e2943a535a4d003a2fdbe78c6136eed1c39c4f71bcd7bb1",
+    "forensic-320.png": "24cc2f9bbafbbda1837cc0f6742b3cbc0650e7a2c2a7ed7d60a31645ad660b0e",
+    "forensic-390.png": "9a1c5e7b1e29b40d3e6962536410eab65366d19425e4fc2c5ca9f4ae4ff68ed7",
+    "forensic-768.png": "6c21443bf4281a91d19b6fb64028c13e67c134793f1cc8f9f1a95001d8dff147",
+    "landing-1440.png": "83732741243b0be86ab6b9d3e91524253d507b2b8bdbd9c151f04e3082c30d34",
+    "landing-320.png": "ebd9f6d7ee571d94a326993d7cc226b7e6d98d14a30cb94861cfccfae63e8cdd",
+    "landing-390.png": "fc04e70d5dc80c659d730a077ca5c9c1b95db2e52bfe46b7c1c3f728747c6106",
+    "landing-768.png": "f6e63e1d932a8bb55123949ca8d9e0bec01dc7865b52eb9a6724f75478e7674e",
+    "overview-1440.png": "aff79c69250a8c95a0a783ced5f77e4bc20e95c230823b54ddeb457dea45aac7",
+    "overview-320.png": "abc247b3ac750567363d5d0d2811978ed79a8368402ec207233d6ae71912ac96",
+    "overview-390.png": "42d2340b230cb03447fdfc4abcf1f38904bf2c8fa481df3e160960fe3223d60c",
+    "overview-768.png": "64bd23cd0ada042c58e5b5725ed4421e0bd53eef9aef9adaf7100fb2ca35bdb3",
+    "wallet-1440.png": "861c303be197ba9cc62691e1712be3217b3100eeab9f3523dc75bcbaa328bf89",
+    "wallet-320.png": "d29efdeccc4832821bdaba152d0454635a82b0d2e36f24f0496eedd6d230c105",
+    "wallet-390.png": "250a8ea50955d66cdd2c2bfdaff73d5073e7d952a8ae6e5415a84c616ece680e",
+    "wallet-768.png": "163d05821adee906e23beb7c0cee48dbddd97ac2f925dac39041ba611b909972"
+  },
+  "comprehension_5_10_30": "PENDING",
+  "documented_ui_assertions_expected": 58,
+  "files": {
+    "G360_V32_RC2_SCOPE.md": "3cff8957dff70feaea16062464570e188e034e75e1f7e66f389b79f6015f3a33",
+    "backend/alchemy_inventory_v31.py": "3be53b728aefc091e3a660b3bf10eb9aa25f3a4080e5b1a80c81792eb8aee3cd",
+    "backend/main.py": "ce8037da6b32d3b090eb58289c61cf310945ad93342fbdc555b90ce9ac394f6b",
+    "backend/release_id.txt": "9794ece309190dddba991cadd3a54fdc3e46340a4107b431b4d43b056373ab03",
+    "docs/app.js": "46793dba7a3599dae7d9772027b5b9c3670dab31640382143d9e5aebfdf073d8",
+    "docs/config.js": "0091eee1355d78878c96b0db67c82f072308717122275fba4b3f8c91443c4fe5",
+    "docs/index.html": "b3f9b7004de68e6de34ae54014f1f91c19769ccb14ea2121b93865be91724920",
+    "qa/live_v32_rc2_nft.py": "8c4a91d77a6be207895b42635b2d435775b57d68a1d56ead7a72350796a7c155",
+    "qa/test_v31_closure.py": "adc5e506259598f8c2d7653b5fe94c2638fc6e4ebe6cabb2c1ab6c9d2a1c87e4",
+    "qa/test_v32_rc1_identity.py": "4e11e59bf73a6cd5d523ca8750852b5906af22be228093886f27bc76c8d59b3c",
+    "qa/test_v32_rc2_nft.py": "e2455c1d6d5f0cf33ee629147ee4275b4758d2f38dac30a939b16231566c95d2",
+    "qa/visual_v32_p04.py": "494bbe3525f4ee501a7e2f9da79eb7312952877a0fdb798eff34765283b83048"
+  },
+  "generated_utc": "2026-12-02T08:00:00.169328+00:00",
+  "legacy_readability": "PREVIOUS_FAIL_RETAINED",
+  "live": {
+    "contract": {
+      "chains": [
+        {
+          "chain": "base",
+          "contract_resolution": "PARTIAL",
+          "effective_authority": "UNKNOWN",
+          "inventory_sources": [
+            {
+              "name": "blockscout-nft",
+              "state": "unavailable"
+            },
+            {
+              "name": "alchemy-nft",
+              "state": "not_configured"
+            },
+            {
+              "name": "blockscout-compatible",
+              "state": "unavailable"
+            },
+            {
+              "name": "moralis",
+              "state": "not_configured"
+            },
+            {
+              "name": "alchemy",
+              "state": "not_configured"
+            }
+          ],
+          "inventory_status": "SOURCE_UNAVAILABLE",
+          "native_status": "verified",
+          "status": "PASS",
+          "subject_state": "CONTRACT_CODE_PRESENT"
+        }
+      ],
+      "duration_seconds": 5.06
+    },
+    "cross_endpoint": {
+      "block_hash": "0xb16ed5bfbb392807b34659fd023f54274a543eaa94e6a818ce5771f84db18d4e",
+      "block_number": 65039749,
+      "chain": "base",
+      "code_sha256": "14aac65013451ac5878cca13f96c26e761c659ceece37c822604451e1608f5fc",
+      "method": "NUMBER_WITH_BEFORE_AFTER_HEADER_COMPARISON_QA_ONLY",
+      "scope": "Root bytecode only; no authority, finality or whole-report corroboration.",
+      "source_alias": "BASE_OFFICIAL_PUBLIC_RPC",
+      "status": "SCOPED_CROSS_ENDPOINT_MATCH"
+    },
+    "duration_seconds": 23.66,
+    "independent_infrastructure": "NOT_ESTABLISHED",
+    "production": "NOT_RECHECKED",
+    "scope": "Fixed public wallet on five chains; Permit2 on Base; capped pages, no credentials. Not production provider equivalence or exhaustive inventory.",
+    "status": "SCOPED_LOCAL_LIVE_PASS",
+    "wallet": {
+      "chains": [
+        {
+          "chain": "bsc",
+          "contract_resolution": "PARTIAL",
+          "effective_authority": "UNKNOWN",
+          "inventory_sources": [
+            {
+              "name": "blockscout-nft",
+              "state": "unavailable"
+            },
+            {
+              "name": "alchemy-nft",
+              "state": "not_configured"
+            },
+            {
+              "name": "blockscout-compatible",
+              "state": "unavailable"
+            },
+            {
+              "name": "moralis",
+              "state": "not_configured"
+            },
+            {
+              "name": "alchemy",
+              "state": "not_configured"
+            }
+          ],
+          "inventory_status": "SOURCE_UNAVAILABLE",
+          "native_status": "verified",
+          "status": "PASS",
+          "subject_state": "EIP7702_DELEGATION"
+        },
+        {
+          "chain": "ethereum",
+          "contract_resolution": "PARTIAL",
+          "effective_authority": "UNKNOWN",
+          "inventory_sources": [
+            {
+              "name": "blockscout-nft",
+              "state": "unavailable"
+            },
+            {
+              "name": "alchemy-nft",
+              "state": "not_configured"
+            },
+            {
+              "name": "blockscout-compatible",
+              "state": "unavailable"
+            },
+            {
+              "name": "moralis",
+              "state": "not_configured"
+            },
+            {
+              "name": "alchemy",
+              "state": "not_configured"
+            }
+          ],
+          "inventory_status": "SOURCE_UNAVAILABLE",
+          "native_status": "verified",
+          "status": "PASS",
+          "subject_state": "EIP7702_DELEGATION"
+        },
+        {
+          "chain": "base",
+          "contract_resolution": "PARTIAL",
+          "effective_authority": "UNKNOWN",
+          "inventory_sources": [
+            {
+              "name": "blockscout-nft",
+              "state": "unavailable"
+            },
+            {
+              "name": "alchemy-nft",
+              "state": "not_configured"
+            },
+            {
+              "name": "blockscout-compatible",
+              "state": "unavailable"
+            },
+            {
+              "name": "moralis",
+              "state": "not_configured"
+            },
+            {
+              "name": "alchemy",
+              "state": "not_configured"
+            }
+          ],
+          "inventory_status": "SOURCE_UNAVAILABLE",
+          "native_status": "verified",
+          "status": "PASS",
+          "subject_state": "EIP7702_DELEGATION"
+        },
+        {
+          "chain": "arbitrum",
+          "contract_resolution": null,
+          "effective_authority": null,
+          "inventory_sources": [
+            {
+              "name": "blockscout-nft",
+              "state": "unavailable"
+            },
+            {
+              "name": "alchemy-nft",
+              "state": "not_configured"
+            },
+            {
+              "name": "blockscout-compatible",
+              "state": "unavailable"
+            },
+            {
+              "name": "moralis",
+              "state": "not_configured"
+            },
+            {
+              "name": "alchemy",
+              "state": "not_configured"
+            }
+          ],
+          "inventory_status": "SOURCE_UNAVAILABLE",
+          "native_status": "verified",
+          "status": "PASS",
+          "subject_state": "NO_CODE_AT_BLOCK"
+        },
+        {
+          "chain": "avalanche",
+          "contract_resolution": null,
+          "effective_authority": null,
+          "inventory_sources": [
+            {
+              "name": "blockscout-nft",
+              "state": "unavailable"
+            },
+            {
+              "name": "alchemy-nft",
+              "state": "not_configured"
+            },
+            {
+              "name": "blockscout-compatible",
+              "state": "unavailable"
+            },
+            {
+              "name": "moralis",
+              "state": "not_configured"
+            },
+            {
+              "name": "alchemy",
+              "state": "not_configured"
+            }
+          ],
+          "inventory_status": "SOURCE_UNAVAILABLE",
+          "native_status": "verified",
+          "status": "PASS",
+          "subject_state": "NO_CODE_AT_BLOCK"
+        }
+      ],
+      "duration_seconds": 17.04
+    }
+  },
+  "next_action": "Review RC2 compatibility evidence and owner visual, real-device, accessibility and comprehension gates; freeze exact candidate only with owner approval. No remote changes.",
+  "nft_live": {
+    "provider": {
+      "compact": {
+        "flat_contract_address_rows": 100,
+        "rows": 100,
+        "status": "OBSERVED",
+        "typed_parser_accepts": 0
+      },
+      "ownership": {
+        "block_hash": "0x6a38c70506da8879aa88a3a32ff71c053bea035ae64e0ee1a401db573de08376",
+        "block_number": 26541091,
+        "checked": 12,
+        "hash_match_before_after": true,
+        "held": 3,
+        "not_held": 7,
+        "unavailable": 2
+      },
+      "scope": "Ethereum fixed public QA reference; one compact page, one typed page, up to 12 NFT ownership calls at a single block; no global completeness.",
+      "status": "SCOPED_TYPED_NFT_POSITIVE_PASS",
+      "typed": {
+        "erc1155": 0,
+        "erc721": 100,
+        "parsed_rows": 100,
+        "reason": "PAGE_BUDGET",
+        "source_exhausted": false
+      }
+    },
+    "public_api": {
+      "all_nfts_unpriced": true,
+      "chain": "ethereum",
+      "global_completeness": "NOT_ESTABLISHED",
+      "native_status": "verified",
+      "nft_records": 216,
+      "register_nft_records": 216,
+      "source_observations": 200,
+      "source_state": "partial",
+      "source_truncated_reason": "PAGE_BUDGET"
+    },
+    "scope": "Opt-in live Alchemy NFT positive control and Ethereum public API integration, not production.",
+    "status": "SCOPED_LIVE_NFT_INTEGRATION_PASS"
+  },
+  "node": "v22.14.0",
+  "owner_visual_acceptance": "PENDING",
+  "prior_candidate_tree": "4ef0cf3e63e47b7afff4309fb73d9e1be73cf352",
+  "prior_evidence_sha256": "a3174b023ad014e8568d5e80ed104740afb439969b99f65d3e3d345dc7b865dc",
+  "production": "NOT_RECHECKED",
+  "python": "3.14.8",
+  "real_device": "PENDING",
+  "regression_count_expected": 335,
+  "release": "NOT_AUTHORISED",
+  "runtime_pin": "V32_PUBLIC_BETA_RC2_4ef0cf3",
+  "spec_sha256": "d83977775bbad6de02c91e3eebe27c0e44f56048a319107a830d195d2576b919",
+  "status": "RC2_AUTOMATED_QA_PASS",
+  "tests": [
+    {
+      "exit_code": 0,
+      "log_sha256": "0f24a8b326ffe5967458206787faeb55dec60934a4fca540452a177633d6655a",
+      "status": "PASS",
+      "test": "python_regression"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "8a24acabc7e03fd82e8e0dc4aa5cade17cf05a11659f88fbfe5cf3beb29e1675",
+      "status": "PASS",
+      "test": "rc1_identity"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "4134e7da5da03b88145cce6549b0475cd5b52c774d7b1beb57120369060acb0d",
+      "status": "PASS",
+      "test": "rc2_nft"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "e3e6adbab5a80b473e8c6ed87b7a42075d6b56d5207b2442308e54d0ee4be587",
+      "status": "PASS",
+      "test": "test_v25_rc1_ui.cjs"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "30122debf8362ba2755139b52b70ceaf2412add47181714335f5ca5f049e7fbc",
+      "status": "PASS",
+      "test": "test_v26_ui.cjs"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "736b1df6622ee414cc0c025e7835b9953a98dcead935fde9677c2ce153287b78",
+      "status": "PASS",
+      "test": "test_v261_ui.cjs"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "8c9ef783fafed660e71d7ed684b61073440549d6f88a627487bbf2bc1ee5e32b",
+      "status": "PASS",
+      "test": "test_v3_ui.cjs"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "58130f4774af5e03927bc863261986844cae7537f16608410ed305ce2e8efed2",
+      "status": "PASS",
+      "test": "test_v31_chain_selection.cjs"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "012c2a56e11209da0f0ef3ac91d997d94c11379f3e22a922b6a0f55a2b288649",
+      "status": "PASS",
+      "test": "english_boundary"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "status": "PASS",
+      "test": "app_syntax"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "status": "PASS",
+      "test": "config_syntax"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "c7d2731b35eb12b317d432bbdc6d5032e40104e06d60b6ee8b8d358f3f11325e",
+      "status": "PASS",
+      "test": "rc2_mocked_browser"
+    },
+    {
+      "exit_code": 0,
+      "log_sha256": "c2fde4b76c2f943aea3245d1e62cc13602fa3d29f8c798aa1b9eaea349fa0a40",
+      "status": "PASS",
+      "test": "rc2_loopback_browser"
+    }
+  ]
+}
