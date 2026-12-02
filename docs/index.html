@@ -6,12 +6,13 @@
 <meta name="theme-color" content="#14121f">
 <meta name="description" content="GUARDIAN 360 — read-only, evidence-first wallet and contract intelligence. No wallet connection required for scanning.">
 <title>GUARDIAN 360 — Universal Blockchain Intelligence</title>
+<script src="theme_v32.js?v=32rc3-7139a9d"></script>
 <link rel="stylesheet" href="styles.css?v=261live">
 <link rel="stylesheet" href="visual_v26.css?v=261live">
 <link rel="stylesheet" href="premium_v26.css?v=262live">
-<link rel="stylesheet" href="universal_v3.css?v=32rc2-4ef0cf3">
-<script src="config.js?v=32rc2-4ef0cf3" defer></script>
-<script src="app.js?v=32rc2-4ef0cf3" defer></script>
+<link rel="stylesheet" href="universal_v3.css?v=32rc3-7139a9d">
+<script src="config.js?v=32rc3-7139a9d" defer></script>
+<script src="app.js?v=32rc3-7139a9d" defer></script>
 <!-- Transaction-capable revoke.js is NEVER loaded in this read-only V2.6 live read-only. -->
 
 <script src="readability.js?v=261live" defer></script>
@@ -42,11 +43,12 @@
 <header class="wrap" id="top"><nav aria-label="Main navigation">
   <div class="brand"><div class="mark" aria-hidden="true">G<span>360</span></div><div><div class="brandname">Guardian<span>360</span></div><div class="brandtag">UNIVERSAL BLOCKCHAIN INTELLIGENCE</div></div></div>
   <div class="nav-right"><button type="button" id="fontToggle" class="button button-small button-quiet accessibility-toggle" aria-label="Increase text size" title="Increase text size">A+</button><button type="button" id="translateHelp" class="button button-small button-quiet accessibility-toggle" aria-label="Translate this page" title="Language / Translate page">🌐 LANGUAGE</button><span class="indicator"><span id="apiLed" class="led off"></span><span id="apiStatus">CHECKING ENGINE</span></span><span class="indicator"><span class="led"></span>SCAN READ ONLY</span><span class="testtag">READ-ONLY MODE</span></div>
+<div class="g360-header-tools"><span class="g360-version">V3.2</span><label class="sr-only" for="themeMode">Colour theme</label><select id="themeMode" aria-label="Colour theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
 </nav></header>
 <div class="wrap compact-status" role="note">MULTICHAIN INVENTORY &amp; SECURITY REVIEW <span class="compact-status-right">LIVE DISCOVERY COVERAGE VARIES BY NETWORK</span></div>
 <main class="wrap" id="mainContent">
 <section class="hero" aria-label="Introduction">
-  <div><div class="eyebrow">GUARDIAN 360 / UNIVERSAL BLOCKCHAIN INTELLIGENCE</div><h1>One address.<br><em>Clear answers.</em></h1><p>No Wallet Connection. Just an Address. Discover assets and contract signals across supported networks. We show what was found, what was verified, and what remains unknown.</p></div>
+  <div><div class="eyebrow">GUARDIAN 360 / UNIVERSAL BLOCKCHAIN INTELLIGENCE</div><h1>One address.<br><em>Two intelligence cores.</em></h1><p>No Wallet Connection. Just an Address. Discover assets and contract signals across supported networks. We show what was found, what was verified, and what remains unknown.</p></div>
   <div class="hero-code"><div>SECURITY MODE <strong>DEFAULT_READ_ONLY</strong></div><div>NETWORK SCOPE <strong>USER_SELECTED</strong></div><div>WALLET CONNECT <strong>DISABLED_IN_PUBLIC</strong></div><div>TX SIGNING <strong>DISABLED_IN_PUBLIC</strong></div></div>
 </section>
 <form id="scanForm" class="panel command" novalidate>
@@ -69,21 +71,21 @@
 <section id="busyPanel" class="panel busy-panel" hidden role="status" aria-live="polite"><span class="loader" aria-hidden="true"></span><div><strong>LIVE SCAN IN PROGRESS</strong><p>Querying selected networks. Indexers may be incomplete or unavailable.</p></div></section>
 <section id="report" class="report" aria-label="Wallet and contract scan results" hidden>
   <div class="bar"><div><div class="eyebrow">YOUR SCAN REPORT <span> / </span> <span id="auditScope">-</span></div><div class="micro report-wallet" id="auditAddress"></div></div><div class="toolbar"><button type="button" class="button button-small button-quiet" id="exportJSON">↓ EXPORT JSON</button><button type="button" class="button button-small button-quiet" id="scrollTop">↑ TOP</button></div></div>
-  <div id="stats" class="stats"></div>
-  <section id="v3PlainAnswers" class="v3-answers" hidden aria-label="Simple results explained"></section>
-  <div id="networkCoverage" class="network-strip" aria-label="Network discovery coverage"></div>
-  <div class="audit">
-    <section class="panel detail">
-      <div class="detailhead"><div><div class="paneltitle" id="workspaceTitle">Asset intelligence</div><div class="micro" id="workspaceDesc">No scan completed.</div></div><label class="viewfilter" for="resultChain">VIEW CHAIN <select id="resultChain" aria-label="View results by blockchain"></select></label></div>
-      <div class="tabbar" id="tabbar" role="tablist" aria-label="Audit result tabs">
-        <button type="button" class="tab" role="tab" id="result-tab-contract" aria-controls="tabcontent" tabindex="-1" data-tab="contract" aria-selected="false">Contract X-Ray</button>
-        <button type="button" class="tab" role="tab" id="result-tab-assets" aria-controls="tabcontent" tabindex="0" data-tab="assets" aria-selected="true">All assets</button>
+      <div class="tabbar" id="tabbar" role="tablist" aria-label="Intelligence cores and result views">
+        <button type="button" class="tab intelligence-core contract-core" role="tab" id="result-tab-contract" aria-controls="tabcontent" tabindex="-1" data-tab="contract" aria-selected="false"><span class="core-icon" aria-hidden="true">◎</span><span><strong>Contract X-Ray</strong><small>Understand what you invest in.</small></span><span class="core-state" aria-hidden="true"></span></button>
+        <button type="button" class="tab intelligence-core wallet-core" role="tab" id="result-tab-assets" aria-controls="tabcontent" tabindex="0" data-tab="assets" aria-selected="true"><span class="core-icon" aria-hidden="true">▦</span><span><strong>Wallet Intelligence</strong><small>Know what you own.</small></span><span class="core-state" aria-hidden="true"></span></button>
         <button type="button" class="tab" role="tab" id="result-tab-approvals" aria-controls="tabcontent" tabindex="-1" data-tab="approvals" aria-selected="false">Permissions</button>
         <button type="button" class="tab" role="tab" id="result-tab-overview" aria-controls="tabcontent" tabindex="-1" data-tab="overview" aria-selected="false">Risk insights</button>
         <button type="button" class="tab" role="tab" id="result-tab-delegation" aria-controls="tabcontent" tabindex="-1" data-tab="delegation" aria-selected="false">Delegation</button>
         <button type="button" class="tab" role="tab" id="result-tab-evidence" aria-controls="tabcontent" tabindex="-1" data-tab="evidence" aria-selected="false">Data coverage</button>
         <button type="button" class="tab" role="tab" id="result-tab-revoke" aria-controls="tabcontent" tabindex="-1" data-tab="revoke" aria-selected="false">Revoke · locked</button>
       </div>
+  <div id="stats" class="stats"></div>
+  <section id="v3PlainAnswers" class="v3-answers" hidden aria-label="Simple results explained"></section>
+  <div id="networkCoverage" class="network-strip" aria-label="Network discovery coverage"></div>
+  <div class="audit">
+    <section class="panel detail">
+      <div class="detailhead"><div><div class="paneltitle" id="workspaceTitle">Asset intelligence</div><div class="micro" id="workspaceDesc">No scan completed.</div></div><label class="viewfilter" for="resultChain">VIEW CHAIN <select id="resultChain" aria-label="View results by blockchain"></select></label></div>
       <div id="tabcontent" class="tabcontent" role="tabpanel" aria-labelledby="result-tab-assets" aria-live="polite"></div>
     </section>
     <details class="audit-technical"><summary>FORENSIC — evidence details, source trace and independent comparisons</summary><aside class="aside">

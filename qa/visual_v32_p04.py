@@ -62,8 +62,8 @@ def run(screenshots=None, baseline=False):
             page.set_content(html)
             for name in ('styles.css','visual_v26.css','premium_v26.css','universal_v3.css'):
                 page.add_style_tag(content=(ROOT/'docs'/name).read_text())
-            page.add_script_tag(content=(ROOT/'docs/config.js').read_text())
-            page.evaluate("""() => { window.fetch = async (url, opts) => { if(url.endsWith('/api/health')) return {ok:true,json:async()=>({ok:true,version:'2.6.1-public-readonly',release_id:'V32_PUBLIC_BETA_RC2_4ef0cf3',scan_enabled:true,wallet_signing:false,revoke_endpoints:false,universal_intelligence:{schema:'guardian360.evidence.v3.0.dev1'}})}; if(url.endsWith('/api/scan')) return {ok:true,json:async()=>window.fixture}; if(url.endsWith('/api/inventory/continue')) return await new Promise(resolve=>{window.finishPage=()=>resolve({ok:true,json:async()=>window.pageFixture})}); throw Error('Unexpected request'); }; }""")
+            page.add_script_tag(content=(ROOT/'docs/config.js').read_text()+'\nwindow.GUARDIAN_API_URL="https://qa.invalid";')
+            page.evaluate("""() => { window.fetch = async (url, opts) => { if(url.endsWith('/api/health')) return {ok:true,json:async()=>({ok:true,version:'2.6.1-public-readonly',release_id:'V32_PUBLIC_BETA_RC3_7139a9d',scan_enabled:true,wallet_signing:false,revoke_endpoints:false,universal_intelligence:{schema:'guardian360.evidence.v3.0.dev1'}})}; if(url.endsWith('/api/scan')) return {ok:true,json:async()=>window.fixture}; if(url.endsWith('/api/inventory/continue')) return await new Promise(resolve=>{window.finishPage=()=>resolve({ok:true,json:async()=>window.pageFixture})}); throw Error('Unexpected request'); }; }""")
             page.add_script_tag(content=(ROOT/'docs/app.js').read_text())
             assert page.locator('html').get_attribute('lang')=='en'
             assert page.title()=='GUARDIAN 360 — Universal Blockchain Intelligence'

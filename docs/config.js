@@ -1,8 +1,8 @@
-/* GUARDIAN 360 V3.2: LIVE READ-ONLY. No secrets in frontend. */
-window.GUARDIAN_API_URL = 'https://guardian360-vubounty-readonly.onrender.com';
+/* GUARDIAN 360 V3.2: UNBOUND VERSIONED CANDIDATE. Bind only a verified independent API. No secrets in frontend. */
+window.GUARDIAN_API_URL = '';
 window.GUARDIAN_PUBLIC_PREVIEW = false;
 window.GUARDIAN_REQUIRED_API_VERSION = '2.6.1-public-readonly';
-window.GUARDIAN_REQUIRED_RELEASE_ID = 'V32_PUBLIC_BETA_RC2_4ef0cf3';
+window.GUARDIAN_REQUIRED_RELEASE_ID = 'V32_PUBLIC_BETA_RC3_7139a9d';
 window.GUARDIAN_ENABLE_REVOKE_TRANSACTIONS = false;
 /* Public telemetry is disabled until consent and data retention are reviewed. */
 document.addEventListener('DOMContentLoaded', () => {

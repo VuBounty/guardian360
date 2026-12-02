@@ -3,7 +3,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 import public_api
 ROOT=Path(__file__).resolve().parents[1]
-PIN='V32_PUBLIC_BETA_RC2_4ef0cf3'
+PIN='V32_PUBLIC_BETA_RC3_7139a9d'
 
 def test_rc_identity_is_not_old_release():
     assert (ROOT/'backend/release_id.txt').read_text().strip()==PIN
@@ -20,4 +20,4 @@ def test_rc_product_identity_and_cache_keys():
     html=(ROOT/'docs/index.html').read_text()
     assert '<span>V3.2</span>' in html and '<span>V2.6.1</span>' not in html
     for name in ('config.js','app.js','universal_v3.css'):
-        assert name+'?v=32rc2-4ef0cf3' in html
+        assert name+'?v=32rc3-7139a9d' in html
